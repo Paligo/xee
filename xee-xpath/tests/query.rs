@@ -1,6 +1,8 @@
 use ibig::{ibig, IBig};
 use xee_interpreter::sequence::Sequence;
+use xee_xpath::context::StaticContextBuilder;
 use xee_xpath::{error, query::RecurseQuery, Documents, Item, Queries, Query, Recurse};
+use xot::xmlname::OwnedName;
 
 #[test]
 fn test_duplicate_document_uri() -> error::Result<()> {
@@ -265,4 +267,28 @@ fn test_map_query_clone() -> error::Result<()> {
     let r = q.execute(&mut documents, &1i64.into())?;
     assert_eq!(r, ibig!(4));
     Ok(())
+}
+
+#[test]
+fn test_unbound_declared_variable_returns_xpdy0002() {
+    let mut documents = Documents::new();
+    let handle = documents.add_string_without_uri("<doc/>").unwrap();
+    let node = documents.document_node(handle).unwrap();
+    let mut builder = StaticContextBuilder::default();
+    builder.variable_names([OwnedName::new("v".into(), String::new(), String::new())]);
+    let query = Queries::default()
+        .sequence_with_context("$v", builder.build())
+        .unwrap();
+    let result = query.execute_build_context(&mut documents, |b| {
+        b.context_node(node);
+        // no b.variables(...) for $v
+    });
+    assert!(
+        matches!(
+            result,
+            Err(ref err) if err.error == error::ErrorValue::XPDY0002
+        ),
+        "expected XPDY0002, got {:?}",
+        result
+    );
 }
