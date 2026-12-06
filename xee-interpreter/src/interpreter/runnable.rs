@@ -37,7 +37,13 @@ impl<'a> Runnable<'a> {
     }
 
     fn run_value(&self, xot: &'a mut Xot) -> error::SpannedResult<stack::Value> {
-        let arguments = self.dynamic_context.arguments().unwrap();
+        let arguments = self
+            .dynamic_context
+            .arguments()
+            .map_err(|error| SpannedError {
+                error,
+                span: Some(self.program.span().into()),
+            })?;
         let mut interpreter = Interpreter::new(self, xot);
 
         let context_info = if let Some(context_item) = self.dynamic_context.context_item() {
