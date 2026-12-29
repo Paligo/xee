@@ -233,13 +233,27 @@ fn string_length(arg: Option<&str>) -> IBig {
     }
 }
 
-#[xpath_fn("fn:normalize-space($arg as xs:string?) as xs:string", context_first)]
+// The hidden argument captures the focus for normalize-space(). Unlike
+// the explicit xs:string? argument, it can be any item, including a node.
+#[xpath_fn(
+    "fn:normalize-space($item as item()?) as xs:string",
+    context_last_optional
+)]
+fn normalize_space_context(
+    interpreter: &Interpreter,
+    item: Option<sequence::Item>,
+) -> error::Result<String> {
+    let item = item.ok_or(error::Error::XPDY0002)?;
+    let value = item.string_value(interpreter.xot())?;
+    Ok(normalize_space(Some(&value)))
+}
+
+#[xpath_fn("fn:normalize-space($arg as xs:string?) as xs:string")]
 fn normalize_space(arg: Option<&str>) -> String {
-    if let Some(arg) = arg {
-        arg.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
-    } else {
-        "".to_string()
-    }
+    arg.unwrap_or_default()
+        .split_ascii_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 #[xpath_fn("fn:normalize-unicode($arg as xs:string?) as xs:string")]
@@ -742,6 +756,7 @@ pub(crate) fn static_function_descriptions() -> Vec<StaticFunctionDescription> {
         wrap_xpath_fn!(substring2),
         wrap_xpath_fn!(substring3),
         wrap_xpath_fn!(string_length),
+        wrap_xpath_fn!(normalize_space_context),
         wrap_xpath_fn!(normalize_space),
         wrap_xpath_fn!(normalize_unicode1),
         wrap_xpath_fn!(normalize_unicode2),
