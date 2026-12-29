@@ -137,7 +137,6 @@ collation-key-205
 collation-key-206
 collation-key-901
 = fn-collection
-fn-collection-7
 = fn-compare
 = fn-concat
 = fn-contains
@@ -853,7 +852,6 @@ fn-function-lookup-082
 fn-function-lookup-086
 fn-function-lookup-088
 fn-function-lookup-110
-fn-function-lookup-114
 fn-function-lookup-237
 fn-function-lookup-238
 fn-function-lookup-239
@@ -1129,7 +1127,6 @@ fn-nilled-3
 fn-nilled-30
 = fn-node-name
 = fn-normalize-space
-fn-normalize-space0args-1
 = fn-normalize-unicode
 cbcl-fn-normalize-unicode-001
 cbcl-fn-normalize-unicode-006
@@ -1941,7 +1938,6 @@ function-literal-082
 function-literal-086
 function-literal-088
 function-literal-110
-function-literal-114
 function-literal-237
 function-literal-238
 function-literal-239
