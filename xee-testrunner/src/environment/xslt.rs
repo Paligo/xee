@@ -61,7 +61,6 @@ impl Environment for XsltEnvironmentSpec {
         let xslt_environment_spec_query = queries.one(".", move |session, item| {
             Ok(XsltEnvironmentSpec {
                 environment_spec: environment_spec_query.execute(session, item)?,
-                // TODO
                 packages: vec![],
                 stylesheets: stylesheets_query.execute(session, item)?,
                 outputs: vec![],

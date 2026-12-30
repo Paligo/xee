@@ -540,6 +540,34 @@ pub enum Error {
     /// cannot handle such characters.
     FOXT0006,
 
+    /// Required parameter has a default value.
+    ///
+    /// It is a static error if xsl:param specifies required="yes" and also
+    /// specifies a select attribute or sequence constructor.
+    XTSE0010,
+    /// Invalid attribute value.
+    ///
+    /// It is a static error if a stylesheet attribute has a value that is not
+    /// allowed by the specification.
+    XTSE0020,
+    /// Attribute not permitted on an XSLT element.
+    ///
+    /// It is a static error if an attribute is not permitted for the
+    /// containing XSLT element.
+    XTSE0090,
+    /// Required stylesheet parameter not supplied.
+    ///
+    /// It is a dynamic error if a required stylesheet parameter is not supplied.
+    XTDE0050,
+    /// Required template parameter not supplied.
+    ///
+    /// It is a dynamic error if a required template parameter is not supplied.
+    XTDE0060,
+    /// Required parameter not supplied (alternative code).
+    ///
+    /// Some processors use XTDE0700 for missing required parameters.
+    XTDE0700,
+
     /// Duplicate global variable name.
     ///
     /// It is a static error if a package contains more than one non-hidden
@@ -558,6 +586,10 @@ pub enum Error {
     /// It is a static error if the select attribute of xsl:break or
     /// xsl:on-completion is present and the instruction has children.
     XTSE3125,
+    /// xsl:try has both a select attribute and a sequence constructor.
+    XTSE3140,
+    /// xsl:catch has both a select attribute and a sequence constructor.
+    XTSE3150,
     /// Circularity
     ///
     /// Circularity in global declarations is now allowed.
@@ -566,6 +598,12 @@ pub enum Error {
     ///
     /// Shallow copy of sequence of more than one item is not allowed.
     XTTE3180,
+    /// An xsl:copy without a select expression requires a context item.
+    XTTE0945,
+    /// An attribute or namespace cannot follow children of an element.
+    XTDE0410,
+    /// An attribute or namespace cannot be a child of a document.
+    XTDE0420,
     /// Function item in complex content
     ///
     /// The result sequence to be added as content cannot contain a function

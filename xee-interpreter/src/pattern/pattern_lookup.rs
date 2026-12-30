@@ -1,6 +1,7 @@
 use xee_xpath_ast::Pattern;
 use xot::Xot;
 
+use crate::context::TypeTableRef;
 use crate::function;
 use crate::interpreter::Interpreter;
 use crate::pattern::pattern_core::PredicateMatcher;
@@ -21,6 +22,16 @@ impl<'a> InterpreterPredicateMatcher<'a> {
     }
 }
 
+// Position is one-based. Count the remaining nodes to avoid scanning the
+// same siblings twice.
+fn position_and_size(
+    mut siblings: impl Iterator<Item = xot::Node>,
+    node: xot::Node,
+) -> Option<(usize, usize)> {
+    let position = siblings.position(|sibling| sibling == node)? + 1;
+    Some((position, position + siblings.count()))
+}
+
 impl PredicateMatcher for Interpreter<'_> {
     fn match_predicate(
         &mut self,
@@ -33,8 +44,16 @@ impl PredicateMatcher for Interpreter<'_> {
         let function = function::InlineFunctionData::new(inline_function_id, Vec::new()).into();
         let arguments = if let Item::Node(node) = item {
             if let Some(parent) = self.xot().parent(*node) {
-                let position = self.xot().child_index(parent, *node).unwrap() + 1;
-                let size = self.xot().children(parent).count();
+                // Attributes have a parent but are absent from its child axis.
+                // TODO: narrow the axis by the node test and earlier predicates.
+                let focus = if self.xot().is_attribute_node(*node) {
+                    position_and_size(self.xot().attribute_nodes(parent), *node)
+                } else {
+                    position_and_size(self.xot().children(parent), *node)
+                };
+                let Some((position, size)) = focus else {
+                    return false;
+                };
                 [
                     item.clone().into(),
                     (position as u64).into(),
@@ -60,6 +79,10 @@ impl PredicateMatcher for Interpreter<'_> {
     fn xot(&self) -> &Xot {
         self.xot()
     }
+
+    fn type_table(&self) -> &TypeTableRef {
+        &self.state.type_table
+    }
 }
 
 impl<V: Clone> PatternLookup<V> {
@@ -80,6 +103,36 @@ impl<V: Clone> PatternLookup<V> {
         self.patterns
             .iter()
             .find(|(pattern, _)| matches(pattern))
+            .map(|(_, value)| value)
+    }
+
+    pub(crate) fn collect_matching(
+        &self,
+        mut matches: impl FnMut(&Pattern<function::InlineFunctionId>) -> bool,
+    ) -> Vec<V>
+    where
+        V: Clone,
+    {
+        self.patterns
+            .iter()
+            .filter_map(|(pattern, value)| {
+                if matches(pattern) {
+                    Some(value.clone())
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
+    pub(crate) fn lookup_with_filter(
+        &self,
+        mut matches: impl FnMut(&Pattern<function::InlineFunctionId>) -> bool,
+        mut accept: impl FnMut(&V) -> bool,
+    ) -> Option<&V> {
+        self.patterns
+            .iter()
+            .find(|(pattern, value)| accept(value) && matches(pattern))
             .map(|(_, value)| value)
     }
 }

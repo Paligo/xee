@@ -1,7 +1,5 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use iri_string::types::{IriAbsoluteStr, IriReferenceString, IriString};
-use std::fs::File;
-use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
 
 use xee_xpath::{context, Documents, Queries, Query};
@@ -56,81 +54,49 @@ impl Source {
         documents: &mut Documents,
         base_uri: Option<&IriAbsoluteStr>,
     ) -> Result<xot::Node> {
-        // if we have a role that requires a URI we need to resolve it
         let uri: Option<IriString> = match &self.role {
             SourceRole::ContextAndDoc(uri) => {
-                if let Some(base_uri) = base_uri {
-                    Some(uri.resolve_against(base_uri).into())
-                } else {
-                    panic!("Cannot resolve relative URL")
-                }
+                let base = base_uri.context("Cannot resolve source URI without a base URI")?;
+                Some(uri.resolve_against(base).into())
             }
             _ => None,
         };
 
+        // Loading the environment and requesting its context item can both
+        // visit this source. Cache the document by URI, then select within it.
+        let cached = uri
+            .as_ref()
+            .and_then(|uri| documents.documents().borrow().get_node_by_uri(uri));
+        let mut load = |xml: &str| -> Result<xot::Node> {
+            let documents_ref = documents.documents().clone();
+            let handle =
+                documents_ref
+                    .borrow_mut()
+                    .add_string(documents.xot_mut(), uri.as_deref(), xml)?;
+            documents
+                .document_node(handle)
+                .context("Missing source document")
+        };
+        let root = match (&self.content, cached) {
+            (SourceContent::Select(_), _) => None,
+            (_, Some(root)) => Some(root),
+            (SourceContent::Path(path), None) => {
+                Some(load(&std::fs::read_to_string(base_dir.join(path))?)?)
+            }
+            (SourceContent::Content(xml) | SourceContent::ContentAndSelect(xml, _), None) => {
+                Some(load(xml)?)
+            }
+        };
         match &self.content {
-            SourceContent::Path(path) => {
-                // this path resolution code is decidedly ugly
-                // TODO: would be nice if we could get rid of options somewhere
-                // down the line earlier and resolve earlier.
-                let full_path = base_dir.join(path);
-                // try to get the cached version of the document
-                {
-                    // scope borrowed_documents so we drop it afterward
-                    let borrowed_documents = documents.documents().borrow();
-
-                    // when we load something from a path, we first check if we
-                    // happen to know it under a URI already
-                    if let Some(uri) = &uri {
-                        // if we know it, we try to look it up
-                        let root = borrowed_documents.get_node_by_uri(uri);
-                        if let Some(root) = root {
-                            return Ok(root);
-                        }
+            SourceContent::ContentAndSelect(_, select) | SourceContent::Select(select) => {
+                let query = Queries::default().one(select, |_, item| Ok(item.to_node()?))?;
+                Ok(query.execute_build_context(documents, |builder| {
+                    if let Some(root) = root {
+                        builder.context_node(root);
                     }
-                }
-
-                // could not get cached version, so load up document
-                let xml_file = File::open(&full_path)?;
-                let mut buf_reader = BufReader::new(xml_file);
-                let mut xml = String::new();
-                buf_reader.read_to_string(&mut xml)?;
-
-                let documents_ref = documents.documents().clone();
-                let handle = documents_ref.borrow_mut().add_string(
-                    documents.xot_mut(),
-                    uri.as_deref(),
-                    &xml,
-                )?;
-                Ok(documents
-                    .documents()
-                    .borrow()
-                    .get_node_by_handle(handle)
-                    .unwrap())
+                })?)
             }
-            SourceContent::Content(value) => {
-                // we don't try to get a cached version of the document, as
-                // that would be different each time. we just add it to documents
-                // and return it
-                // TODO: is this right?
-                let documents_ref = documents.documents().clone();
-                let handle = documents_ref.borrow_mut().add_string(
-                    documents.xot_mut(),
-                    uri.as_deref(),
-                    value,
-                )?;
-                Ok(documents
-                    .documents()
-                    .borrow()
-                    .get_node_by_handle(handle)
-                    .unwrap())
-            }
-            SourceContent::ContentAndSelect(_value, _select) => {
-                todo!("Don't know yet how to execute xpath here")
-            }
-            SourceContent::Select(_value) => {
-                todo!("Don't know yet how to execute xpath here")
-            }
+            _ => root.context("No source document"),
         }
     }
 }
@@ -262,5 +228,51 @@ impl ContextLoadable<LoadContext> for Sources {
             Ok(Sources { sources })
         })?;
         Ok(all_sources_query)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::language::XsltLanguage;
+
+    #[test]
+    fn inline_source_selects_one_node_from_the_document() {
+        let xml = r#"
+<environment xmlns="http://www.w3.org/2012/10/xslt-test-catalog">
+  <source role="." uri="input.xml" select="/doc">
+    <content><![CDATA[<doc> abc </doc>]]></content>
+  </source>
+</environment>"#;
+        let context = LoadContext::new::<XsltLanguage>(PathBuf::new());
+        let sources = Sources::load_from_xml_with_context(xml, &context).unwrap();
+        let source = &sources.sources[0];
+        let mut documents = Documents::new();
+        let base = Some(IriAbsoluteStr::new("https://example.com/").unwrap());
+        let node = source.node(Path::new(""), &mut documents, base).unwrap();
+        assert_eq!(documents.xot().to_string(node).unwrap(), "<doc> abc </doc>");
+        // Loading the context item after loading the source must reuse the node.
+        assert_eq!(
+            source.node(Path::new(""), &mut documents, base).unwrap(),
+            node
+        );
+    }
+
+    #[test]
+    fn source_selection_requires_exactly_one_node() {
+        let xml = r#"
+<environment xmlns="http://www.w3.org/2012/10/xslt-test-catalog">
+  <source select="/missing"><content>&lt;doc/&gt;</content></source>
+  <source select="/doc/*"><content>&lt;doc&gt;&lt;a/&gt;&lt;b/&gt;&lt;/doc&gt;</content></source>
+  <source select="1"/>
+</environment>"#;
+        let context = LoadContext::new::<XsltLanguage>(PathBuf::new());
+        let sources = Sources::load_from_xml_with_context(xml, &context).unwrap();
+        assert_eq!(sources.sources.len(), 3);
+        for source in sources.sources {
+            assert!(source
+                .node(Path::new(""), &mut Documents::new(), None)
+                .is_err());
+        }
     }
 }

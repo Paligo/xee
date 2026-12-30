@@ -1,6 +1,7 @@
 use iri_string::types::IriStr;
 use xee_interpreter::{
     context::DocumentsRef,
+    context::TypeTableRef,
     xml::{DocumentHandle, DocumentsError},
 };
 use xot::Xot;
@@ -29,6 +30,7 @@ pub struct Documents {
     // so they can be looked up by URI or handle. Each Document stores the
     // URI and root node of the XML data.
     pub(crate) documents: DocumentsRef,
+    pub(crate) type_table: TypeTableRef,
 }
 
 impl Documents {
@@ -37,6 +39,7 @@ impl Documents {
         Self {
             xot: Xot::new(),
             documents: DocumentsRef::new(),
+            type_table: TypeTableRef::new(),
         }
     }
 
@@ -72,6 +75,11 @@ impl Documents {
     /// Get a reference to the documents ([`xee_interpreter::xml::Documents`])
     pub fn documents(&self) -> &DocumentsRef {
         &self.documents
+    }
+
+    /// Get a reference to the schema type table.
+    pub fn type_table(&self) -> &TypeTableRef {
+        &self.type_table
     }
 
     /// Get a reference to the Xot arena
