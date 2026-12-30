@@ -624,7 +624,7 @@ impl<'a> Interpreter<'a> {
                     self.state.push(value);
                 }
                 EncodedInstruction::CopyShallow => {
-                    let value = &self.state.pop()?;
+                    let value = self.state.pop().map_err(|_| error::Error::XTTE0945)?;
                     if value.is_empty() {
                         self.state.push(sequence::Sequence::default());
                         continue;
@@ -1437,7 +1437,7 @@ impl<'a> Interpreter<'a> {
                     // if there were any string values before this node, add them
                     // to the node, separated by a space character
                     if !string_values.is_empty() {
-                        self.xml_append_string_values(parent_node, &string_values);
+                        self.xml_append_string_values(parent_node, &string_values)?;
                         string_values.clear();
                     }
                     match self.state.xot.value(node) {
@@ -1446,6 +1446,14 @@ impl<'a> Interpreter<'a> {
                             return Err(error::Error::Unsupported(String::from(
                                 "Appending a whole document is not supported yet",
                             )));
+                        }
+                        xot::Value::Attribute(_) | xot::Value::Namespace(_) => {
+                            if self.state.xot.is_document(parent_node) {
+                                return Err(error::Error::XTDE0420);
+                            }
+                            if self.state.xot.last_child(parent_node).is_some() {
+                                return Err(error::Error::XTDE0410);
+                            }
                         }
                         xot::Value::Text(text) if text.get().is_empty() => {
                             // zero length text nodes are skipped
@@ -1463,9 +1471,7 @@ impl<'a> Interpreter<'a> {
                     } else {
                         node
                     };
-                    // TODO: error out if namespace or attribute node
-                    // is added once a normal child already exists
-                    self.state.xot.any_append(parent_node, node).unwrap();
+                    self.state.xot.any_append(parent_node, node)?;
                 }
                 sequence::Item::Atomic(atomic) => string_values.push(atomic.string_value()),
                 sequence::Item::Function(_) => return Err(error::Error::XTDE0450),
@@ -1473,15 +1479,21 @@ impl<'a> Interpreter<'a> {
         }
         // if there are any string values left in the end
         if !string_values.is_empty() {
-            self.xml_append_string_values(parent_node, &string_values);
+            self.xml_append_string_values(parent_node, &string_values)?;
         }
         Ok(())
     }
 
-    fn xml_append_string_values(&mut self, parent_node: xot::Node, string_values: &[String]) {
+    fn xml_append_string_values(
+        &mut self,
+        parent_node: xot::Node,
+        string_values: &[String],
+    ) -> error::Result<()> {
         let text = string_values.join(" ");
-        let text_node = self.state.xot.new_text(&text);
-        self.state.xot.append(parent_node, text_node).unwrap();
+        if !text.is_empty() {
+            self.state.xot.append_text(parent_node, &text)?;
+        }
+        Ok(())
     }
 
     fn shallow_copy_node(&mut self, node: xot::Node) -> xot::Node {

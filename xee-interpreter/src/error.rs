@@ -594,6 +594,12 @@ pub enum Error {
     ///
     /// Shallow copy of sequence of more than one item is not allowed.
     XTTE3180,
+    /// An xsl:copy without a select expression requires a context item.
+    XTTE0945,
+    /// An attribute or namespace cannot follow children of an element.
+    XTDE0410,
+    /// An attribute or namespace cannot be a child of a document.
+    XTDE0420,
     /// Function item in complex content
     ///
     /// The result sequence to be added as content cannot contain a function

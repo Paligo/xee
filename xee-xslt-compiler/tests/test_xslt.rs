@@ -707,6 +707,32 @@ fn test_function_item_in_complex_content() {
 }
 
 #[test]
+fn test_attribute_in_document_or_after_child() {
+    for (content, expected) in [
+        (
+            r#"<xsl:document><xsl:copy-of select="/doc/@id"/></xsl:document>"#,
+            error::Error::XTDE0420,
+        ),
+        (
+            r#"<o><child/><xsl:sequence select="/doc/@id"/></o>"#,
+            error::Error::XTDE0410,
+        ),
+        (
+            r#"<o><xsl:sequence select="('text', /doc/@id)"/></o>"#,
+            error::Error::XTDE0410,
+        ),
+    ] {
+        let stylesheet = format!(
+            r#"<xsl:transform xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="3">
+                 <xsl:template match="/">{content}</xsl:template>
+               </xsl:transform>"#
+        );
+        let result = evaluate(&mut Xot::new(), r#"<doc id="1"/>"#, &stylesheet);
+        assert_eq!(result.unwrap_err().error, expected, "{content}");
+    }
+}
+
+#[test]
 fn test_source_nodes_complex_content() {
     let mut xot = Xot::new();
     // try this twice, so that we verify no mutation of source takes place and
