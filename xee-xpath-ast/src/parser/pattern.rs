@@ -94,13 +94,20 @@ where
             }
         }));
 
-    let argument_list = (argument.separated_by(just(Token::Comma)))
-        .at_least(1)
+    let argument_list = argument
+        .separated_by(just(Token::Comma))
         .collect::<Vec<_>>()
         .delimited_by(just(Token::LeftParen), just(Token::RightParen))
         .boxed();
 
-    let function_call = outer_function_name.then(argument_list).boxed();
+    let function_call = outer_function_name
+        .then(argument_list)
+        // XSLT 3.0 §5.5.2 permits only the zero-argument form of root().
+        .filter(|(name, args)| match name {
+            pattern::OuterFunctionName::Root => args.is_empty(),
+            _ => !args.is_empty(),
+        })
+        .boxed();
 
     let rooted_var_ref = var_ref.map(|var_ref| {
         if let ast::PrimaryExpr::VarRef(name) = var_ref.value {
@@ -147,6 +154,7 @@ where
             let axis = match axis {
                 ast::Axis::Attribute => pattern::ForwardAxis::Attribute,
                 ast::Axis::Child => pattern::ForwardAxis::Child,
+                ast::Axis::Namespace => pattern::ForwardAxis::Namespace,
                 _ => unreachable!(),
             };
             (axis, node_test)
@@ -262,8 +270,10 @@ where
 
         let path_expr = absolute_slash_path
             .or(absolute_double_slash_path)
-            .or(relative_path)
+            // Try the complete function call before a name test can consume
+            // just "id" in id('c2'). A bare "id" is still a relative path.
             .or(rooted_path)
+            .or(relative_path)
             .boxed();
 
         let operator = just(Token::Intersect)
@@ -328,6 +338,80 @@ mod tests {
     use insta::assert_ron_snapshot;
 
     use super::*;
+
+    fn parse_pattern(input: &str) -> Result<pattern::Pattern<ast::ExprS>, ParserError> {
+        pattern::Pattern::parse(input, &Namespaces::default(), &VariableNames::default())
+    }
+
+    #[test]
+    fn test_pattern_steps_with_predicates() {
+        // Includes the examples reported by @seanharrison in Paligo/xee#163.
+        for input in [
+            "text()[1]",
+            "node()[1]",
+            "p[1]",
+            "//p",
+            "@*",
+            "child::text()[1]",
+            "comment()[last()]",
+            "element()/text()[1]",
+            "namespace-node()[1]",
+            "processing-instruction()[1]",
+            "text()[1] | node()[last()]",
+        ] {
+            assert!(parse_pattern(input).is_ok(), "{input}");
+        }
+        // Standalone kind tests must still consume the whole input.
+        assert!(crate::parse_kind_test("text()[1]").is_err());
+    }
+
+    #[test]
+    fn test_function_roots_and_names() {
+        for input in [
+            "id('c2')",
+            "doc('x')//p",
+            "key('k', $v)/p",
+            "element-with-id('a')",
+            "root()/p",
+            "fn:id('c2')[1]",
+        ] {
+            assert!(
+                matches!(
+                    parse_pattern(input),
+                    Ok(pattern::Pattern::Expr(pattern::ExprPattern::Path(
+                        pattern::PathExpr {
+                            root: pattern::PathRoot::Rooted {
+                                root: pattern::RootExpr::FunctionCall(_),
+                                ..
+                            },
+                            ..
+                        }
+                    )))
+                ),
+                "{input}"
+            );
+        }
+        for input in ["id", "doc[1]", "root/p", "key", "text"] {
+            assert!(parse_pattern(input).is_ok(), "{input}");
+        }
+    }
+
+    #[test]
+    fn test_invalid_pattern_steps() {
+        for input in [
+            "root('x')",
+            "unlisted('x')",
+            "doc(.)",
+            "id('x')//",
+            "text()[1",
+            "node()[]",
+            "p |",
+            "text() junk",
+            "child::id('x')",
+        ] {
+            assert!(parse_pattern(input).is_err(), "{input}");
+        }
+    }
 
     #[test]
     fn test_predicate_pattern_no_predicates() {

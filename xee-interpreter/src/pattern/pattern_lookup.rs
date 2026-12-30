@@ -21,6 +21,16 @@ impl<'a> InterpreterPredicateMatcher<'a> {
     }
 }
 
+// Position is one-based. Count the remaining nodes to avoid scanning the
+// same siblings twice.
+fn position_and_size(
+    mut siblings: impl Iterator<Item = xot::Node>,
+    node: xot::Node,
+) -> Option<(usize, usize)> {
+    let position = siblings.position(|sibling| sibling == node)? + 1;
+    Some((position, position + siblings.count()))
+}
+
 impl PredicateMatcher for Interpreter<'_> {
     fn match_predicate(
         &mut self,
@@ -33,8 +43,16 @@ impl PredicateMatcher for Interpreter<'_> {
         let function = function::InlineFunctionData::new(inline_function_id, Vec::new()).into();
         let arguments = if let Item::Node(node) = item {
             if let Some(parent) = self.xot().parent(*node) {
-                let position = self.xot().child_index(parent, *node).unwrap() + 1;
-                let size = self.xot().children(parent).count();
+                // Attributes have a parent but are absent from its child axis.
+                // TODO: narrow the axis by the node test and earlier predicates.
+                let focus = if self.xot().is_attribute_node(*node) {
+                    position_and_size(self.xot().attribute_nodes(parent), *node)
+                } else {
+                    position_and_size(self.xot().children(parent), *node)
+                };
+                let Some((position, size)) = focus else {
+                    return false;
+                };
                 [
                     item.clone().into(),
                     (position as u64).into(),
