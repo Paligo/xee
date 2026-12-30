@@ -586,6 +586,10 @@ pub enum Error {
     /// It is a static error if the select attribute of xsl:break or
     /// xsl:on-completion is present and the instruction has children.
     XTSE3125,
+    /// xsl:try has both a select attribute and a sequence constructor.
+    XTSE3140,
+    /// xsl:catch has both a select attribute and a sequence constructor.
+    XTSE3150,
     /// Circularity
     ///
     /// Circularity in global declarations is now allowed.

@@ -108,6 +108,7 @@ pub struct If {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TryCatch {
+    pub context_names: Option<ContextNames>,
     pub try_body: FunctionDefinition,
     pub catches: Vec<CatchClause>,
     pub rollback_output: bool,

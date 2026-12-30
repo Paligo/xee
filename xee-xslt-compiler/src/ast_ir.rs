@@ -1078,6 +1078,9 @@ impl<'a> IrConverter<'a> {
     }
 
     fn try_(&mut self, try_: &ast::Try) -> error::SpannedResult<Bindings> {
+        if try_.select.is_some() && !try_.sequence_constructor.is_empty() {
+            return Err(error::Error::XTSE3140.into());
+        }
         let try_body = self.select_or_sequence_constructor_function(
             try_.select.as_ref(),
             &try_.sequence_constructor,
@@ -1101,6 +1104,7 @@ impl<'a> IrConverter<'a> {
         }
 
         let expr = ir::Expr::TryCatch(ir::TryCatch {
+            context_names: self.variables.current_context_names(),
             try_body,
             catches,
             rollback_output: try_.rollback_output.unwrap_or(true),
@@ -1110,6 +1114,9 @@ impl<'a> IrConverter<'a> {
     }
 
     fn catch_clause(&mut self, catch: &ast::Catch) -> error::SpannedResult<ir::CatchClause> {
+        if catch.select.is_some() && !catch.sequence_constructor.is_empty() {
+            return Err(error::Error::XTSE3150.into());
+        }
         let errors = self.parse_catch_errors(catch.errors.as_ref())?;
         let body = self.select_or_sequence_constructor_function(
             catch.select.as_ref(),
@@ -1279,12 +1286,11 @@ impl<'a> IrConverter<'a> {
                     xpath_ast::Occurrence::One => {
                         return self.select_or_sequence_constructor_simple_content(with_param);
                     }
-                    xpath_ast::Occurrence::Option => {
+                    xpath_ast::Occurrence::Option
                         if with_param.select.is_some()
-                            || !with_param.sequence_constructor.is_empty()
-                        {
-                            return self.select_or_sequence_constructor_simple_content(with_param);
-                        }
+                            || !with_param.sequence_constructor.is_empty() =>
+                    {
+                        return self.select_or_sequence_constructor_simple_content(with_param);
                     }
                     _ => {}
                 }
@@ -1711,6 +1717,9 @@ impl<'a> IrConverter<'a> {
         &mut self,
         next_iteration: &ast::NextIteration,
     ) -> error::SpannedResult<Bindings> {
+        if self.variables.current_iterate_loop_name().is_none() {
+            return Err(error::Error::XTSE0010.into());
+        }
         let params = next_iteration
             .with_params
             .iter()

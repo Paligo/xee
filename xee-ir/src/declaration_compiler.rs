@@ -397,19 +397,13 @@ impl<'a> DeclarationCompiler<'a> {
         }
         let compiled = {
             let mut function_compiler = self.function_compiler();
-            let params = declarations
-                .global_params
-                .iter()
-                .map(|param| ir::Param {
-                    name: param.var_name.clone(),
-                    type_: None,
-                })
-                .collect::<Vec<_>>();
             let mut compiled = Vec::with_capacity(declarations.global_params.len());
             for global_param in &declarations.global_params {
                 let default_function = if let Some(default_expr) = &global_param.default_expr {
                     let function_definition = ir::FunctionDefinition {
-                        params: params.clone(),
+                        // A default can call templates or enter try/catch. Both expect
+                        // the same initial focus and global bindings as the main function.
+                        params: declarations.main.params.clone(),
                         return_type: None,
                         body: Box::new(default_expr.clone()),
                     };

@@ -222,12 +222,19 @@ impl<'a> FunctionCompiler<'a> {
         try_catch: &ir::TryCatch,
         span: SourceSpan,
     ) -> error::SpannedResult<()> {
+        // A loop can change the focus without creating a new call frame.
+        if let Some(names) = &try_catch.context_names {
+            self.compile_variable(&names.item, span)?;
+            self.compile_variable(&names.position, span)?;
+            self.compile_variable(&names.last, span)?;
+        }
         self.compile_function_definition(&try_catch.try_body, span)?;
         for catch in &try_catch.catches {
             self.compile_function_definition(&catch.body, span)?;
         }
 
         let entry = xee_interpreter::declaration::TryCatch {
+            has_context: try_catch.context_names.is_some(),
             rollback_output: try_catch.rollback_output,
             catches: try_catch
                 .catches

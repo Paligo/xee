@@ -36,6 +36,7 @@ pub struct CatchClause {
 
 #[derive(Debug, Clone)]
 pub struct TryCatch {
+    pub has_context: bool,
     pub rollback_output: bool,
     pub catches: Vec<CatchClause>,
 }

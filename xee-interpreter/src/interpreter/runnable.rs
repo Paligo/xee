@@ -1,7 +1,6 @@
 use std::rc::Rc;
 
 use ahash::AHashMap;
-use ibig::ibig;
 use iri_string::types::IriReferenceStr;
 use xot::Xot;
 
@@ -37,25 +36,22 @@ impl<'a> Runnable<'a> {
         }
     }
 
+    fn initial_context(&self) -> ContextInfo {
+        match self.dynamic_context.context_item() {
+            Some(item) => item.clone().into(),
+            None => ContextInfo {
+                item: stack::Value::Absent,
+                position: stack::Value::Absent,
+                size: stack::Value::Absent,
+            },
+        }
+    }
+
     fn run_value(&self, xot: &'a mut Xot) -> error::SpannedResult<stack::Value> {
         let arguments = self.resolve_global_param_arguments(xot)?;
         let mut interpreter = Interpreter::new(self, xot, self.dynamic_context.type_table());
 
-        let context_info = if let Some(context_item) = self.dynamic_context.context_item() {
-            ContextInfo {
-                item: context_item.clone().into(),
-                position: ibig!(1).into(),
-                size: ibig!(1).into(),
-            }
-        } else {
-            ContextInfo {
-                item: stack::Value::Absent,
-                position: stack::Value::Absent,
-                size: stack::Value::Absent,
-            }
-        };
-
-        interpreter.start(context_info, arguments);
+        interpreter.start(self.initial_context(), arguments);
         interpreter.run(0)?;
 
         let state = interpreter.state();
@@ -87,79 +83,46 @@ impl<'a> Runnable<'a> {
             return Ok(self.dynamic_context.arguments()?);
         }
         let globals = &self.program.declarations.global_params;
-        let mut explicit: AHashMap<xot::xmlname::OwnedName, sequence::Sequence> = AHashMap::new();
-        for (name, value) in self.dynamic_context.variables() {
-            explicit.insert(name.clone(), value.clone());
-        }
-        let mut values: AHashMap<xot::xmlname::OwnedName, sequence::Sequence> = AHashMap::new();
-        for global in globals {
+        let explicit = self.dynamic_context.variables();
+        let mut values = vec![sequence::Sequence::default(); globals.len()];
+        for (index, global) in globals.iter().enumerate() {
             if global.overrideable {
                 if let Some(value) = explicit.get(&global.name) {
-                    values.insert(global.name.clone(), value.clone());
+                    values[index] = value.clone();
                 }
             }
         }
-        let iterations = globals.len().max(1);
 
-        for _ in 0..iterations {
-            for global in globals {
-                let value = if global.overrideable {
-                    if let Some(value) = explicit.get(&global.name) {
-                        value.clone()
-                    } else if let Some(default_fn) = global.default {
-                        let args = globals
-                            .iter()
-                            .map(|param| values.get(&param.name).cloned().unwrap_or_default())
-                            .collect::<Vec<_>>();
-                        let function = InlineFunctionData::new(default_fn, Vec::new()).into();
-                        let mut interpreter =
-                            Interpreter::new(self, xot, self.dynamic_context.type_table());
-                        interpreter
-                            .call_function_with_arguments(&function, &args)
-                            .map_err(|error| error::SpannedError {
-                                error,
-                                span: Some(self.program.span().into()),
-                            })?
-                    } else if global.required {
-                        return Err(error::SpannedError {
-                            error: error::Error::XTDE0050,
-                            span: Some(self.program.span().into()),
-                        });
-                    } else {
-                        sequence::Sequence::default()
-                    }
-                } else if let Some(default_fn) = global.default {
-                    let args = globals
-                        .iter()
-                        .map(|param| values.get(&param.name).cloned().unwrap_or_default())
-                        .collect::<Vec<_>>();
+        // Keep resolving forward references in declaration order.
+        for _ in 0..globals.len() {
+            for (index, global) in globals.iter().enumerate() {
+                if global.overrideable && explicit.contains_key(&global.name) {
+                    continue;
+                }
+                if let Some(default_fn) = global.default {
+                    let focus = self.initial_context();
+                    let mut args = vec![focus.item, focus.position, focus.size];
+                    args.extend(values.iter().cloned().map(stack::Value::from));
                     let function = InlineFunctionData::new(default_fn, Vec::new()).into();
                     let mut interpreter =
                         Interpreter::new(self, xot, self.dynamic_context.type_table());
-                    interpreter
-                        .call_function_with_arguments(&function, &args)
+                    // Nested calls get their globals from interpreter state.
+                    interpreter.state.set_global_params(values.clone());
+                    values[index] = interpreter
+                        .call_function_with_values(&function, &args)
                         .map_err(|error| error::SpannedError {
                             error,
                             span: Some(self.program.span().into()),
-                        })?
+                        })?;
                 } else if global.required {
                     return Err(error::SpannedError {
                         error: error::Error::XTDE0050,
                         span: Some(self.program.span().into()),
                     });
-                } else {
-                    sequence::Sequence::default()
-                };
-
-                values.insert(global.name.clone(), value);
+                }
             }
         }
-
-        let mut resolved = Vec::with_capacity(globals.len());
-        for global in globals {
-            resolved.push(values.get(&global.name).cloned().unwrap_or_default());
-        }
-        Ok(resolved)
+        Ok(values)
     }
 
     /// Run the program against a sequence item.
@@ -186,20 +149,7 @@ impl<'a> Runnable<'a> {
 
         let arguments = self.resolve_global_param_arguments(xot)?;
         let mut interpreter = Interpreter::new(self, xot, self.dynamic_context.type_table());
-        let context_info = if let Some(context_item) = self.dynamic_context.context_item() {
-            ContextInfo {
-                item: context_item.clone().into(),
-                position: ibig!(1).into(),
-                size: ibig!(1).into(),
-            }
-        } else {
-            ContextInfo {
-                item: stack::Value::Absent,
-                position: stack::Value::Absent,
-                size: stack::Value::Absent,
-            }
-        };
-        interpreter.start(context_info, arguments);
+        interpreter.start(self.initial_context(), arguments);
         interpreter
             .call_named_template(function_id, params)
             .map_err(|error| SpannedError {

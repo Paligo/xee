@@ -753,7 +753,17 @@ impl<'a> Interpreter<'a> {
                     catch_functions.reverse();
                     let try_function = function::Function::try_from(self.state.pop()?)?;
 
-                    let (item, position, size) = self.current_context_values();
+                    let (item, position, size) = if entry.has_context {
+                        let size = self.state.pop_value();
+                        let position = self.state.pop_value();
+                        (self.state.pop_value(), position, size)
+                    } else {
+                        (
+                            stack::Value::Absent,
+                            stack::Value::Absent,
+                            stack::Value::Absent,
+                        )
+                    };
                     let mut base_args = vec![item, position, size];
                     base_args.extend(
                         self.state
