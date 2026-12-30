@@ -132,7 +132,7 @@ fn path_expr_to_pattern(
         return Ok(pattern::PathExpr { root, steps });
     }
 
-    let (root, start_index) = if let Some(root_step) = root_step_info(steps.get(0))? {
+    let (root, start_index) = if let Some(root_step) = root_step_info(steps.first())? {
         (
             pattern::PathRoot::Rooted {
                 root: root_step.root,

@@ -118,7 +118,7 @@ impl<'a> DeclarationCompiler<'a> {
                 self.mode_ids.insert(apply_templates_mode_value, mode_id);
             }
         }
-        for (mode_name, _) in &declarations.modes {
+        for mode_name in declarations.modes.keys() {
             let apply_templates_mode_value = match mode_name {
                 Some(name) => ir::ApplyTemplatesModeValue::Named(name.clone()),
                 None => ir::ApplyTemplatesModeValue::Unnamed,

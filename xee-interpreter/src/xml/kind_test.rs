@@ -136,14 +136,11 @@ fn element_or_attribute_test(
 }
 
 fn type_annotation(xot: &Xot, type_table: &TypeTable, node: xot::Node) -> Xs {
-    // for now we don't know any types of nodes yet
     if let Some(xs) = type_table.get(node) {
         return xs;
     }
     if xot.is_element(node) {
         Xs::Untyped
-    } else if xot.is_attribute_node(node) {
-        Xs::UntypedAtomic
     } else {
         Xs::UntypedAtomic
     }

@@ -1720,97 +1720,85 @@ impl<'a> Interpreter<'a> {
             .unwrap_or(OnNoMatch::TextOnlyCopy);
 
         match on_no_match {
-            OnNoMatch::TextOnlyCopy => {
-                return match item {
-                    sequence::Item::Node(node) => match self.state.xot().value(node) {
-                        xot::Value::Document | xot::Value::Element(_) => {
-                            let children = self
-                                .state
-                                .xot()
-                                .children(node)
-                                .map(sequence::Item::Node)
-                                .collect::<Vec<_>>();
-                            self.apply_templates_sequence(mode, children.into(), params)
-                        }
-                        xot::Value::Attribute(_) | xot::Value::Text(_) => {
-                            let text = item.string_value(self.state.xot())?;
-                            let text_node = self.state.xot.new_text(&text);
-                            Ok(sequence::Sequence::from(sequence::Item::Node(text_node)))
-                        }
-                        xot::Value::ProcessingInstruction(_) | xot::Value::Comment(_) => {
-                            Ok(sequence::Sequence::default())
-                        }
-                        _ => Ok(sequence::Sequence::default()),
-                    },
-                    sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
-                    sequence::Item::Function(_) => Err(error::Error::XTDE0450),
-                };
-            }
-            OnNoMatch::ShallowCopy => {
-                return match item {
-                    sequence::Item::Node(node) => match self.state.xot().value(node) {
-                        xot::Value::Document | xot::Value::Element(_) => {
-                            let copied = self.shallow_copy_node(node);
-                            let children = self
-                                .state
-                                .xot()
-                                .children(node)
-                                .map(sequence::Item::Node)
-                                .collect::<Vec<_>>();
-                            let child_value =
-                                self.apply_templates_sequence(mode, children.into(), params)?;
-                            self.xml_append(copied, child_value)?;
-                            Ok(sequence::Sequence::from(sequence::Item::Node(copied)))
-                        }
-                        _ => {
-                            let copied = self.state.clone_node_with_type(node);
-                            Ok(sequence::Sequence::from(sequence::Item::Node(copied)))
-                        }
-                    },
-                    sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
-                    sequence::Item::Function(_) => Err(error::Error::XTDE0450),
-                };
-            }
-            OnNoMatch::DeepCopy => {
-                return match item {
-                    sequence::Item::Node(node) => {
+            OnNoMatch::TextOnlyCopy => match item {
+                sequence::Item::Node(node) => match self.state.xot().value(node) {
+                    xot::Value::Document | xot::Value::Element(_) => {
+                        let children = self
+                            .state
+                            .xot()
+                            .children(node)
+                            .map(sequence::Item::Node)
+                            .collect::<Vec<_>>();
+                        self.apply_templates_sequence(mode, children.into(), params)
+                    }
+                    xot::Value::Attribute(_) | xot::Value::Text(_) => {
+                        let text = item.string_value(self.state.xot())?;
+                        let text_node = self.state.xot.new_text(&text);
+                        Ok(sequence::Sequence::from(sequence::Item::Node(text_node)))
+                    }
+                    xot::Value::ProcessingInstruction(_) | xot::Value::Comment(_) => {
+                        Ok(sequence::Sequence::default())
+                    }
+                    _ => Ok(sequence::Sequence::default()),
+                },
+                sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
+                sequence::Item::Function(_) => Err(error::Error::XTDE0450),
+            },
+            OnNoMatch::ShallowCopy => match item {
+                sequence::Item::Node(node) => match self.state.xot().value(node) {
+                    xot::Value::Document | xot::Value::Element(_) => {
+                        let copied = self.shallow_copy_node(node);
+                        let children = self
+                            .state
+                            .xot()
+                            .children(node)
+                            .map(sequence::Item::Node)
+                            .collect::<Vec<_>>();
+                        let child_value =
+                            self.apply_templates_sequence(mode, children.into(), params)?;
+                        self.xml_append(copied, child_value)?;
+                        Ok(sequence::Sequence::from(sequence::Item::Node(copied)))
+                    }
+                    _ => {
                         let copied = self.state.clone_node_with_type(node);
                         Ok(sequence::Sequence::from(sequence::Item::Node(copied)))
                     }
-                    sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
-                    sequence::Item::Function(_) => Err(error::Error::XTDE0450),
-                };
-            }
-            OnNoMatch::ShallowSkip => {
-                return match item {
-                    sequence::Item::Node(node) => match self.state.xot().value(node) {
-                        xot::Value::Document | xot::Value::Element(_) => {
-                            let children = self
-                                .state
-                                .xot()
-                                .children(node)
-                                .map(sequence::Item::Node)
-                                .collect::<Vec<_>>();
-                            self.apply_templates_sequence(mode, children.into(), params)
-                        }
-                        _ => Ok(sequence::Sequence::default()),
-                    },
-                    sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
-                    sequence::Item::Function(_) => Err(error::Error::XTDE0450),
-                };
-            }
-            OnNoMatch::DeepSkip => {
-                return match item {
-                    sequence::Item::Node(_) => Ok(sequence::Sequence::default()),
-                    sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
-                    sequence::Item::Function(_) => Err(error::Error::XTDE0450),
-                };
-            }
-            OnNoMatch::Fail => {
-                return Err(error::Error::Unsupported(
-                    "xsl:mode on-no-match=\"fail\" is not supported".to_string(),
-                ));
-            }
+                },
+                sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
+                sequence::Item::Function(_) => Err(error::Error::XTDE0450),
+            },
+            OnNoMatch::DeepCopy => match item {
+                sequence::Item::Node(node) => {
+                    let copied = self.state.clone_node_with_type(node);
+                    Ok(sequence::Sequence::from(sequence::Item::Node(copied)))
+                }
+                sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
+                sequence::Item::Function(_) => Err(error::Error::XTDE0450),
+            },
+            OnNoMatch::ShallowSkip => match item {
+                sequence::Item::Node(node) => match self.state.xot().value(node) {
+                    xot::Value::Document | xot::Value::Element(_) => {
+                        let children = self
+                            .state
+                            .xot()
+                            .children(node)
+                            .map(sequence::Item::Node)
+                            .collect::<Vec<_>>();
+                        self.apply_templates_sequence(mode, children.into(), params)
+                    }
+                    _ => Ok(sequence::Sequence::default()),
+                },
+                sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
+                sequence::Item::Function(_) => Err(error::Error::XTDE0450),
+            },
+            OnNoMatch::DeepSkip => match item {
+                sequence::Item::Node(_) => Ok(sequence::Sequence::default()),
+                sequence::Item::Atomic(_) => Ok(sequence::Sequence::default()),
+                sequence::Item::Function(_) => Err(error::Error::XTDE0450),
+            },
+            OnNoMatch::Fail => Err(error::Error::Unsupported(
+                "xsl:mode on-no-match=\"fail\" is not supported".to_string(),
+            )),
         }
     }
 
