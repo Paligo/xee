@@ -68,7 +68,7 @@ pub enum RootExpr {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct FunctionCall {
     pub name: OuterFunctionName,
-    // one or more always
+    // Empty for root().
     pub args: Vec<Argument>,
 }
 

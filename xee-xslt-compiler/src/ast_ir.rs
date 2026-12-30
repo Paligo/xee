@@ -3,7 +3,7 @@ use xee_name::{Name, Namespaces, FN_NAMESPACE};
 
 use xee_interpreter::{context::StaticContext, error, interpreter, sequence::QNameOrString};
 use xee_ir::{compile_xslt, ir, Bindings, Variables};
-use xee_xpath_ast::{ast as xpath_ast, pattern::transform_pattern, span::Spanned};
+use xee_xpath_ast::{ast as xpath_ast, pattern, pattern::transform_pattern, span::Spanned};
 use xee_xslt_ast::{ast, error::ElementError, parse_transform};
 use xot::xmlname::NameStrInfo;
 
@@ -49,6 +49,46 @@ pub fn parse(
     declarations.extend(transform.declarations);
     transform.declarations = declarations;
     compile(transform, static_context)
+}
+
+// Reject unsupported matchers before dispatch, including those nested in
+// unions and parenthesized steps. Otherwise a valid pattern can reach a
+// runtime placeholder only after we start processing the source document.
+fn check_pattern(expr: &pattern::ExprPattern<xpath_ast::ExprS>) -> error::Result<()> {
+    use pattern::{ExprPattern, PathRoot, StepExpr};
+    use xpath_ast::{DocumentTest, KindTest, NodeTest};
+
+    match expr {
+        ExprPattern::BinaryExpr(binary) => {
+            check_pattern(&binary.left)?;
+            check_pattern(&binary.right)?;
+        }
+        ExprPattern::Path(path) => {
+            if matches!(path.root, PathRoot::Rooted { .. }) {
+                return Err(error::Error::Unsupported(
+                    "Function and variable roots in match patterns".into(),
+                ));
+            }
+            for step in &path.steps {
+                match step {
+                    StepExpr::PostfixExpr(postfix) => check_pattern(&postfix.expr)?,
+                    StepExpr::AxisStep(axis) => {
+                        if let NodeTest::KindTest(
+                            KindTest::SchemaElement(_)
+                            | KindTest::SchemaAttribute(_)
+                            | KindTest::Document(Some(DocumentTest::SchemaElement(_))),
+                        ) = &axis.node_test
+                        {
+                            return Err(error::Error::Unsupported(
+                                "Schema declarations in match patterns".into(),
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 impl<'a> IrConverter<'a> {
@@ -150,6 +190,10 @@ impl<'a> IrConverter<'a> {
         template: &ast::Template,
     ) -> error::SpannedResult<()> {
         if let Some(pattern) = &template.match_ {
+            if let pattern::Pattern::Expr(expr) = &pattern.pattern {
+                check_pattern(expr)
+                    .map_err(|err| err.with_span((pattern.span.start..pattern.span.end).into()))?;
+            }
             let priority = if let Some(priority) = &template.priority {
                 *priority
             } else {

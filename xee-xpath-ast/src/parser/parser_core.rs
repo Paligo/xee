@@ -849,7 +849,8 @@ where
     let signature = signature.then_ignore(end()).boxed();
     let sequence_type = sequence_type.then_ignore(end()).boxed();
     let item_type = item_type.then_ignore(end()).boxed();
-    let kind_test = kind_test.then_ignore(end()).boxed();
+    // Patterns can continue after a kind test, e.g. text()[1]. Chumsky's
+    // parse_with_state still requires end of input for a standalone test.
 
     ParserOutput {
         name,
