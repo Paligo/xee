@@ -149,15 +149,30 @@ impl Map {
         type_table: &TypeTable,
     ) -> error::Result<Option<sequence::Sequence>> {
         match self {
-            Map::Empty(map) => {
-                map.get_as_type(key, occurrence, atomic_type, static_context, xot, type_table)
-            }
-            Map::One(map) => {
-                map.get_as_type(key, occurrence, atomic_type, static_context, xot, type_table)
-            }
-            Map::Many(map) => {
-                map.get_as_type(key, occurrence, atomic_type, static_context, xot, type_table)
-            }
+            Map::Empty(map) => map.get_as_type(
+                key,
+                occurrence,
+                atomic_type,
+                static_context,
+                xot,
+                type_table,
+            ),
+            Map::One(map) => map.get_as_type(
+                key,
+                occurrence,
+                atomic_type,
+                static_context,
+                xot,
+                type_table,
+            ),
+            Map::Many(map) => map.get_as_type(
+                key,
+                occurrence,
+                atomic_type,
+                static_context,
+                xot,
+                type_table,
+            ),
         }
     }
 

@@ -2,13 +2,15 @@ use ahash::{HashMap, HashMapExt, HashSet, HashSetExt};
 use std::path::{Path, PathBuf};
 use xee_name::{Name, Namespaces, FN_NAMESPACE};
 
-use xee_interpreter::{context::StaticContext, declaration::CatchError, error, interpreter, sequence::QNameOrString};
+use xee_interpreter::{
+    context::StaticContext, declaration::CatchError, error, interpreter, sequence::QNameOrString,
+};
 use xee_ir::{compile_xslt, ir, Bindings, Variables};
-use xee_xpath_ast::{ast as xpath_ast, parse_name, pattern::transform_pattern, span::Spanned};
 use xee_schema_type::Xs;
+use xee_xpath_ast::{ast as xpath_ast, parse_name, pattern::transform_pattern, span::Spanned};
 use xee_xpath_compiler::UserFunctions;
-use xee_xslt_ast::{ast, parse_transform};
 use xee_xslt_ast::error::{AttributeError, ElementError};
+use xee_xslt_ast::{ast, parse_transform};
 use xot::xmlname::NameStrInfo;
 
 use crate::{default_declarations::text_only_copy_declarations, priority::default_priority};
@@ -62,6 +64,9 @@ pub fn parse_with_base(
     // TODO: better error handling
     let transform = match transform {
         Ok(transform) => transform,
+        Err(ElementError::Unexpected { span }) => {
+            return Err(error::Error::XTSE0010.with_span((span.start..span.end).into()));
+        }
         Err(err) => {
             return Err(map_parse_error(err).into());
         }
@@ -160,12 +165,8 @@ fn resolve_imports(
                 })?;
                 let include_transform = parse_transform(&xslt).map_err(map_parse_error)?;
                 let include_base_dir = include_path.parent().unwrap_or(base_dir);
-                let include_transform = resolve_imports(
-                    include_transform,
-                    include_base_dir,
-                    visited,
-                    import_level,
-                )?;
+                let include_transform =
+                    resolve_imports(include_transform, include_base_dir, visited, import_level)?;
                 local_decls.extend(include_transform);
             }
             _ => local_decls.push(DeclarationWithImport {
@@ -467,10 +468,7 @@ impl<'a> IrConverter<'a> {
 
         let arity = function.params.len();
         if arity > u8::MAX as usize {
-            return Err(error::Error::Unsupported(
-                "Function arity too large".to_string(),
-            )
-            .into());
+            return Err(error::Error::Unsupported("Function arity too large".to_string()).into());
         }
 
         declarations.functions.push(ir::FunctionBinding {
@@ -666,14 +664,14 @@ impl<'a> IrConverter<'a> {
 
         for (index, item) in sequence_constructor.iter().enumerate() {
             if let Some((name, var_bindings)) = self.variable(item)? {
-                let rest_bindings = self.sequence_constructor(&sequence_constructor[index + 1..])?;
+                let rest_bindings =
+                    self.sequence_constructor(&sequence_constructor[index + 1..])?;
                 let expr = ir::Expr::Let(ir::Let {
                     name,
                     var_expr: Box::new(var_bindings.expr()),
                     return_expr: Box::new(rest_bindings.expr()),
                 });
-                let let_bindings =
-                    Bindings::new(self.variables.new_binding(expr, (0..0).into()));
+                let let_bindings = Bindings::new(self.variables.new_binding(expr, (0..0).into()));
                 if index == 0 {
                     return Ok(let_bindings);
                 }
@@ -823,8 +821,7 @@ impl<'a> IrConverter<'a> {
                 node: element_atom.clone(),
                 xs,
             });
-            let set_type_bindings =
-                bindings.bind_expr_no_span(&mut self.variables, set_type_expr);
+            let set_type_bindings = bindings.bind_expr_no_span(&mut self.variables, set_type_expr);
             bindings = bindings.concat(set_type_bindings);
         }
         for (name, value) in &element_node.attributes {
@@ -1204,11 +1201,12 @@ impl<'a> IrConverter<'a> {
         sequence_constructor: &ast::SequenceConstructor,
     ) -> error::SpannedResult<Bindings> {
         let doc_expr = ir::Expr::XmlDocument(ir::XmlRoot {});
-        let (doc_atom, mut bindings) = Bindings::new(self.variables.new_binding_no_span(doc_expr))
-            .atom_bindings();
+        let (doc_atom, mut bindings) =
+            Bindings::new(self.variables.new_binding_no_span(doc_expr)).atom_bindings();
         if !sequence_constructor.is_empty() {
-            let (child_atom, child_bindings) =
-                self.sequence_constructor(sequence_constructor)?.atom_bindings();
+            let (child_atom, child_bindings) = self
+                .sequence_constructor(sequence_constructor)?
+                .atom_bindings();
             bindings = bindings.concat(child_bindings);
             let append = ir::Expr::XmlAppend(ir::XmlAppend {
                 parent: doc_atom,
@@ -1220,9 +1218,9 @@ impl<'a> IrConverter<'a> {
     }
 
     fn sequence_constructor_has_content(sequence_constructor: &ast::SequenceConstructor) -> bool {
-        sequence_constructor.iter().any(|item| {
-            matches!(item, ast::SequenceConstructorItem::Content(_))
-        })
+        sequence_constructor
+            .iter()
+            .any(|item| matches!(item, ast::SequenceConstructorItem::Content(_)))
     }
 
     fn with_param_value_atom(
@@ -1250,12 +1248,12 @@ impl<'a> IrConverter<'a> {
             && with_param.sequence_constructor.is_empty()
             && with_param.as_.is_none()
         {
-            return Ok(Bindings::new(self.variables.new_binding_no_span(ir::Expr::Atom(
-                Spanned::new(
+            return Ok(Bindings::new(self.variables.new_binding_no_span(
+                ir::Expr::Atom(Spanned::new(
                     ir::Atom::Const(ir::Const::String(String::new())),
                     (0..0).into(),
-                ),
-            ))));
+                )),
+            )));
         }
         if with_param.select.is_none()
             && !with_param.sequence_constructor.is_empty()
@@ -1270,13 +1268,11 @@ impl<'a> IrConverter<'a> {
         sequence_type: &xpath_ast::SequenceType,
     ) -> Option<xpath_ast::Occurrence> {
         match sequence_type {
-            xpath_ast::SequenceType::Item(item) => {
-                matches!(
-                    item.item_type,
-                    xpath_ast::ItemType::AtomicOrUnionType(Xs::String)
-                )
-                .then_some(item.occurrence)
-            }
+            xpath_ast::SequenceType::Item(item) => matches!(
+                item.item_type,
+                xpath_ast::ItemType::AtomicOrUnionType(Xs::String)
+            )
+            .then_some(item.occurrence),
             _ => None,
         }
     }
@@ -1340,21 +1336,16 @@ impl<'a> IrConverter<'a> {
             atom: Spanned::new(error_atom, (0..0).into()),
             args: vec![code_atom, message_atom],
         });
-        Ok(bindings
-            .bind_expr_no_span(&mut self.variables, expr)
-            .expr())
+        Ok(bindings.bind_expr_no_span(&mut self.variables, expr).expr())
     }
 
     fn assert_error_code(&mut self, assert_: &ast::Assert) -> error::SpannedResult<Bindings> {
         let (namespace, local) = if let Some(error_code) = &assert_.error_code {
-            let literal = self
-                .value_template_literal(error_code)
-                .ok_or_else(|| {
-                    error::Error::Unsupported(
-                        "xsl:assert error-code must be a literal in this implementation"
-                            .to_string(),
-                    )
-                })?;
+            let literal = self.value_template_literal(error_code).ok_or_else(|| {
+                error::Error::Unsupported(
+                    "xsl:assert error-code must be a literal in this implementation".to_string(),
+                )
+            })?;
             self.parse_error_code_literal(&literal)?
         } else {
             (
@@ -1433,11 +1424,9 @@ impl<'a> IrConverter<'a> {
             .to_string();
 
         if local.is_empty() {
-            return Err(error::Error::Unsupported(format!(
-                "Invalid error-code EQName: {}",
-                value
-            ))
-            .into());
+            return Err(
+                error::Error::Unsupported(format!("Invalid error-code EQName: {}", value)).into(),
+            );
         }
 
         Ok((String::new(), local))
@@ -1559,10 +1548,7 @@ impl<'a> IrConverter<'a> {
     fn assert_(&mut self, assert_: &ast::Assert) -> error::SpannedResult<Bindings> {
         if !self.static_context.assertions_enabled() {
             let empty = self.empty_sequence().value;
-            return Ok(Bindings::empty().bind_expr_no_span(
-                &mut self.variables,
-                empty,
-            ));
+            return Ok(Bindings::empty().bind_expr_no_span(&mut self.variables, empty));
         }
         let (condition, bindings) = self.expression(&assert_.test)?.atom_bindings();
         let error_expr = self.assert_error_expr(assert_)?;
@@ -2084,8 +2070,7 @@ impl<'a> IrConverter<'a> {
                 )
                 .into());
             }
-            if param.required
-                && (param.select.is_some() || !param.sequence_constructor.is_empty())
+            if param.required && (param.select.is_some() || !param.sequence_constructor.is_empty())
             {
                 return Err(error::SpannedError {
                     error: error::Error::XTSE0010,
@@ -2102,7 +2087,10 @@ impl<'a> IrConverter<'a> {
                             .expr(),
                     )
                 } else {
-                    Some(self.sequence_constructor(&param.sequence_constructor)?.expr())
+                    Some(
+                        self.sequence_constructor(&param.sequence_constructor)?
+                            .expr(),
+                    )
                 }
             } else {
                 None
@@ -2197,7 +2185,8 @@ impl<'a> IrConverter<'a> {
                     }
                     let var_name = self.variables.new_var_name(&variable.name);
                     let index = self.global_params.len();
-                    self.global_param_lookup.insert(variable.name.clone(), index);
+                    self.global_param_lookup
+                        .insert(variable.name.clone(), index);
                     self.global_params.push(ir::GlobalParam {
                         name: variable.name.clone(),
                         var_name,
@@ -2220,10 +2209,9 @@ impl<'a> IrConverter<'a> {
             if let ast::Declaration::Function(function) = &declaration.declaration {
                 let arity = function.params.len();
                 if arity > u8::MAX as usize {
-                    return Err(error::Error::Unsupported(
-                        "Function arity too large".to_string(),
-                    )
-                    .into());
+                    return Err(
+                        error::Error::Unsupported("Function arity too large".to_string()).into(),
+                    );
                 }
                 let key = (function.name.clone(), arity as u8);
                 if self.function_lookup.contains_key(&key) {
@@ -2264,7 +2252,10 @@ impl<'a> IrConverter<'a> {
                         .expr(),
                 )
             } else {
-                Some(self.sequence_constructor(&param.sequence_constructor)?.expr())
+                Some(
+                    self.sequence_constructor(&param.sequence_constructor)?
+                        .expr(),
+                )
             }
         } else {
             None
@@ -2291,7 +2282,10 @@ impl<'a> IrConverter<'a> {
                         .expr(),
                 )
             } else {
-                Some(self.sequence_constructor(&variable.sequence_constructor)?.expr())
+                Some(
+                    self.sequence_constructor(&variable.sequence_constructor)?
+                        .expr(),
+                )
             }
         } else {
             None

@@ -6,12 +6,12 @@ use ahash::HashMapExt;
 use arrayvec::ArrayVec;
 use xot::Xot;
 
+use crate::context::TypeTableRef;
 use crate::error;
 use crate::function;
 use crate::pattern::{ModeId, RuleEntry};
 use crate::sequence;
 use crate::stack;
-use crate::context::TypeTableRef;
 
 const FRAMES_MAX: usize = 64;
 

@@ -484,11 +484,19 @@ mod tests {
         );
         assert_eq!(&right_result.unwrap(), &right_sequence);
 
-        let wrong_amount_result =
-            wrong_amount_sequence.sequence_type_matching(&sequence_type, &xot, &type_table, &|_| unreachable!());
+        let wrong_amount_result = wrong_amount_sequence.sequence_type_matching(
+            &sequence_type,
+            &xot,
+            &type_table,
+            &|_| unreachable!(),
+        );
         assert_eq!(wrong_amount_result, Err(error::Error::XPTY0004));
-        let wrong_type_result =
-            wrong_type_sequence.sequence_type_matching(&sequence_type, &xot, &type_table, &|_| unreachable!());
+        let wrong_type_result = wrong_type_sequence.sequence_type_matching(
+            &sequence_type,
+            &xot,
+            &type_table,
+            &|_| unreachable!(),
+        );
         assert_eq!(wrong_type_result, Err(error::Error::XPTY0004));
     }
 
@@ -510,11 +518,19 @@ mod tests {
             &|_| unreachable!(),
         );
         assert_eq!(right_result, Ok(right_sequence));
-        let wrong_amount_result =
-            wrong_amount_sequence.sequence_type_matching(&sequence_type, &xot, &type_table, &|_| unreachable!());
+        let wrong_amount_result = wrong_amount_sequence.sequence_type_matching(
+            &sequence_type,
+            &xot,
+            &type_table,
+            &|_| unreachable!(),
+        );
         assert_eq!(wrong_amount_result, Err(error::Error::XPTY0004));
-        let wrong_type_result =
-            wrong_type_sequence.sequence_type_matching(&sequence_type, &xot, &type_table, &|_| unreachable!());
+        let wrong_type_result = wrong_type_sequence.sequence_type_matching(
+            &sequence_type,
+            &xot,
+            &type_table,
+            &|_| unreachable!(),
+        );
         assert_eq!(wrong_type_result, Err(error::Error::XPTY0004));
     }
 

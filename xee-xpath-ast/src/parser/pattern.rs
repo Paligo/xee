@@ -68,9 +68,7 @@ fn expr_single_to_expr_pattern(
 ) -> Result<pattern::ExprPattern<ast::ExprS>, ParserError> {
     match &expr_single.value {
         ast::ExprSingle::Path(path_expr) => path_expr_to_expr_pattern(path_expr),
-        ast::ExprSingle::Binary(binary_expr) => {
-            convert_binary_expr(binary_expr, expr_single.span)
-        }
+        ast::ExprSingle::Binary(binary_expr) => convert_binary_expr(binary_expr, expr_single.span),
         _ => Err(unsupported_pattern(expr_single.span)),
     }
 }
@@ -106,9 +104,7 @@ fn path_expr_to_expr_pattern(
             .unwrap_or_else(|| Span::new(0, 0));
         return Err(unsupported_pattern(span));
     }
-    Ok(pattern::ExprPattern::Path(path_expr_to_pattern(
-        path_expr,
-    )?))
+    Ok(pattern::ExprPattern::Path(path_expr_to_pattern(path_expr)?))
 }
 
 fn path_expr_to_pattern(
@@ -184,9 +180,9 @@ fn convert_step_expr(
     step_expr: &ast::StepExprS,
 ) -> Result<pattern::StepExpr<ast::ExprS>, ParserError> {
     match &step_expr.value {
-        ast::StepExpr::AxisStep(axis_step) => Ok(pattern::StepExpr::AxisStep(convert_axis_step(
-            axis_step,
-        ))),
+        ast::StepExpr::AxisStep(axis_step) => {
+            Ok(pattern::StepExpr::AxisStep(convert_axis_step(axis_step)))
+        }
         ast::StepExpr::PostfixExpr { primary, postfixes } => {
             let predicates = collect_predicates(postfixes, step_expr.span)?;
             let expr = primary_expr_to_expr_pattern(primary)?;
@@ -279,9 +275,7 @@ fn context_item_predicates(
     }
 }
 
-fn root_step_info(
-    step_expr: Option<&ast::StepExprS>,
-) -> Result<Option<RootStep>, ParserError> {
+fn root_step_info(step_expr: Option<&ast::StepExprS>) -> Result<Option<RootStep>, ParserError> {
     let step_expr = match step_expr {
         Some(step_expr) => step_expr,
         None => return Ok(None),
@@ -314,11 +308,9 @@ fn root_from_primary(
 ) -> Result<Option<pattern::RootExpr>, ParserError> {
     match &primary.value {
         ast::PrimaryExpr::VarRef(name) => Ok(Some(pattern::RootExpr::VarRef(name.clone()))),
-        ast::PrimaryExpr::FunctionCall(call) => {
-            Ok(Some(pattern::RootExpr::FunctionCall(convert_function_call(
-                call, primary.span,
-            )?)))
-        }
+        ast::PrimaryExpr::FunctionCall(call) => Ok(Some(pattern::RootExpr::FunctionCall(
+            convert_function_call(call, primary.span)?,
+        ))),
         _ => Ok(None),
     }
 }
@@ -380,18 +372,14 @@ fn argument_from_path(
     match &path_expr.steps[0].value {
         ast::StepExpr::PrimaryExpr(primary) => match &primary.value {
             ast::PrimaryExpr::VarRef(name) => Ok(pattern::Argument::VarRef(name.clone())),
-            ast::PrimaryExpr::Literal(literal) => {
-                Ok(pattern::Argument::Literal(literal.clone()))
-            }
+            ast::PrimaryExpr::Literal(literal) => Ok(pattern::Argument::Literal(literal.clone())),
             _ => Err(unsupported_pattern(primary.span)),
         },
         _ => Err(unsupported_pattern(span)),
     }
 }
 
-fn implicit_root_info(
-    steps: &[ast::StepExprS],
-) -> Option<(pattern::PathRoot<ast::ExprS>, usize)> {
+fn implicit_root_info(steps: &[ast::StepExprS]) -> Option<(pattern::PathRoot<ast::ExprS>, usize)> {
     let (first, rest) = steps.split_first()?;
     if !is_implicit_root_step(first) {
         return None;
@@ -432,7 +420,10 @@ fn argument_is_self_node(expr_single: &ast::ExprSingleS) -> bool {
             match &path_expr.steps[0].value {
                 ast::StepExpr::AxisStep(axis_step) => {
                     axis_step.axis == ast::Axis::Self_
-                        && matches!(axis_step.node_test, ast::NodeTest::KindTest(ast::KindTest::Any))
+                        && matches!(
+                            axis_step.node_test,
+                            ast::NodeTest::KindTest(ast::KindTest::Any)
+                        )
                         && axis_step.predicates.is_empty()
                 }
                 _ => false,
@@ -458,7 +449,10 @@ fn is_descendant_or_self_any(step: &ast::StepExprS) -> bool {
     match &step.value {
         ast::StepExpr::AxisStep(axis_step) => {
             axis_step.axis == ast::Axis::DescendantOrSelf
-                && matches!(axis_step.node_test, ast::NodeTest::KindTest(ast::KindTest::Any))
+                && matches!(
+                    axis_step.node_test,
+                    ast::NodeTest::KindTest(ast::KindTest::Any)
+                )
                 && axis_step.predicates.is_empty()
         }
         _ => false,
@@ -581,11 +575,7 @@ mod tests {
     fn test_predicate_expr_parse() {
         let namespaces = Namespaces::default();
         let variable_names = VariableNames::default();
-        assert_ron_snapshot!(ast::XPath::parse(
-            ".='10'",
-            &namespaces,
-            &variable_names
-        ));
+        assert_ron_snapshot!(ast::XPath::parse(".='10'", &namespaces, &variable_names));
     }
 
     #[test]
@@ -668,12 +658,9 @@ mod tests {
     fn test_nested_predicate_parses() {
         let namespaces = Namespaces::default();
         let variable_names = VariableNames::default();
-        assert!(pattern::Pattern::parse(
-            "foo[(bar[2])='this']",
-            &namespaces,
-            &variable_names
-        )
-        .is_ok());
+        assert!(
+            pattern::Pattern::parse("foo[(bar[2])='this']", &namespaces, &variable_names).is_ok()
+        );
         assert!(pattern::Pattern::parse(
             "foo[(bar[2][(baz[2])='goodbye'])]",
             &namespaces,

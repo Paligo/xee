@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 use xee_name::{Namespaces, VariableNames};
-use xot::Node;
 use xot::xmlname::NameStrInfo;
+use xot::Node;
 
 use xee_xpath_ast::ast as xpath_ast;
 
@@ -1415,7 +1415,11 @@ impl InstructionParser for ast::Param {
             return Err(attributes
                 .content
                 .state
-                .attribute_unexpected(attributes.content.node, names.visibility, "unexpected attribute")
+                .attribute_unexpected(
+                    attributes.content.node,
+                    names.visibility,
+                    "unexpected attribute",
+                )
                 .into());
         }
         Ok(ast::Param {
@@ -1674,9 +1678,11 @@ impl InstructionParser for ast::Try {
             if let Some(element) = content.state.xot.element(node) {
                 let name = element.name();
                 if name == names.xsl_catch {
-                    let parsed = content.with_node(node).parse_element(element, |attributes| {
-                        ast::Catch::parse_and_validate(attributes)
-                    })?;
+                    let parsed = content
+                        .with_node(node)
+                        .parse_element(element, |attributes| {
+                            ast::Catch::parse_and_validate(attributes)
+                        })?;
                     if catch.is_none() {
                         catch = Some(parsed);
                     } else {
@@ -1686,9 +1692,11 @@ impl InstructionParser for ast::Try {
                     continue;
                 }
                 if name == names.xsl_fallback {
-                    let parsed = content.with_node(node).parse_element(element, |attributes| {
-                        ast::Fallback::parse_and_validate(attributes)
-                    })?;
+                    let parsed = content
+                        .with_node(node)
+                        .parse_element(element, |attributes| {
+                            ast::Fallback::parse_and_validate(attributes)
+                        })?;
                     catches.push(ast::TryCatchOrFallback::Fallback(parsed));
                     next = content.state.next(node);
                     continue;
@@ -1701,8 +1709,11 @@ impl InstructionParser for ast::Try {
                 });
             }
 
-            let (items, new_next) =
-                parse_sequence_constructor.parse_next(Some(node), content.state, &content.context)?;
+            let (items, new_next) = parse_sequence_constructor.parse_next(
+                Some(node),
+                content.state,
+                &content.context,
+            )?;
             sequence_items.extend(items);
             next = new_next;
         }
@@ -1815,7 +1826,11 @@ impl InstructionParser for ast::WithParam {
             return Err(attributes
                 .content
                 .state
-                .attribute_unexpected(attributes.content.node, names.required, "unexpected attribute")
+                .attribute_unexpected(
+                    attributes.content.node,
+                    names.required,
+                    "unexpected attribute",
+                )
                 .into());
         }
         Ok(ast::WithParam {

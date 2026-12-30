@@ -3,10 +3,10 @@ use xot::Xot;
 
 use xee_xpath_ast::pattern;
 
+use crate::context::TypeTableRef;
 use crate::function::InlineFunctionId;
 use crate::sequence::Item;
 use crate::xml;
-use crate::context::TypeTableRef;
 use crate::xml::TypeTable;
 
 pub(crate) enum NodeMatch {

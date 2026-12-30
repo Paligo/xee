@@ -212,7 +212,5 @@ where
 
     let axis_node_test = reverse_step.or(forward_step).boxed();
 
-    ParserAxisNodeTestOutput {
-        axis_node_test,
-    }
+    ParserAxisNodeTestOutput { axis_node_test }
 }

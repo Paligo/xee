@@ -131,9 +131,7 @@ impl<'a> FunctionCompiler<'a> {
                     }
                     ir::Const::UserFunctionReference(index) => {
                         let function_id = self.user_function_ids.get(*index).ok_or_else(|| {
-                            Error::Unsupported(String::from(
-                                "User function reference out of range",
-                            ))
+                            Error::Unsupported(String::from("User function reference out of range"))
                         })?;
                         self.builder
                             .emit(Instruction::Closure(function_id.as_u16()), span);
@@ -1220,9 +1218,7 @@ impl<'a> FunctionCompiler<'a> {
         let function_id = self
             .named_template_ids
             .get(&call_template.name)
-            .ok_or_else(|| {
-                error::Error::Unsupported(String::from("Named template not found"))
-            })?;
+            .ok_or_else(|| error::Error::Unsupported(String::from("Named template not found")))?;
 
         if !call_template.params.is_empty() {
             for param in &call_template.params {
@@ -1246,10 +1242,7 @@ impl<'a> FunctionCompiler<'a> {
                 .into());
             }
             self.builder.emit(
-                Instruction::CallTemplateWithParams(
-                    function_id.as_u16(),
-                    param_count as u16,
-                ),
+                Instruction::CallTemplateWithParams(function_id.as_u16(), param_count as u16),
                 span,
             );
         }

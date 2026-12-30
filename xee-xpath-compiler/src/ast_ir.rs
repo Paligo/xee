@@ -21,10 +21,7 @@ pub struct UserFunctions {
 }
 
 impl UserFunctions {
-    pub fn new(
-        lookup: HashMap<(ast::Name, u8), usize>,
-        global_param_names: Vec<ir::Name>,
-    ) -> Self {
+    pub fn new(lookup: HashMap<(ast::Name, u8), usize>, global_param_names: Vec<ir::Name>) -> Self {
         Self {
             lookup,
             global_param_names,
@@ -672,9 +669,7 @@ impl<'a> IrConverter<'a> {
         }
         let expr = ir::Expr::FunctionCall(ir::FunctionCall { atom, args: atoms });
         let binding = self.variables.new_binding(expr, span);
-        Ok(function_ref_bindings
-            .concat(arg_bindings)
-            .bind(binding))
+        Ok(function_ref_bindings.concat(arg_bindings).bind(binding))
     }
 
     fn named_function_ref(

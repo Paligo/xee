@@ -57,11 +57,7 @@ impl ast::XPath {
         namespaces: &'a Namespaces,
         variable_names: &'a VariableNames,
     ) -> Result<Self, ParserError> {
-        let mut xpath = parse(
-            parser().xpath,
-            tokens(input),
-            Cow::Borrowed(namespaces),
-        )?;
+        let mut xpath = parse(parser().xpath, tokens(input), Cow::Borrowed(namespaces))?;
         // rename all variables to unique names
         unique_names(&mut xpath, variable_names);
         Ok(xpath)
@@ -94,33 +90,21 @@ impl ast::XPath {
 impl ast::ExprSingle {
     pub fn parse(src: &str) -> Result<ast::ExprSingleS, ParserError> {
         let namespaces = Namespaces::default();
-        let parsed = parse(
-            parser().expr_single,
-            tokens(src),
-            Cow::Owned(namespaces),
-        )?;
+        let parsed = parse(parser().expr_single, tokens(src), Cow::Owned(namespaces))?;
         Ok(parsed)
     }
 }
 
 impl ast::Signature {
     pub fn parse<'a>(input: &'a str, namespaces: &'a Namespaces) -> Result<Self, ParserError> {
-        let parsed = parse(
-            parser().signature,
-            tokens(input),
-            Cow::Borrowed(namespaces),
-        )?;
+        let parsed = parse(parser().signature, tokens(input), Cow::Borrowed(namespaces))?;
         Ok(parsed)
     }
 }
 
 pub fn parse_kind_test(src: &str) -> Result<ast::KindTest, ParserError> {
     let namespaces = Namespaces::default();
-    let parsed = parse(
-        parser().kind_test,
-        tokens(src),
-        Cow::Owned(namespaces),
-    )?;
+    let parsed = parse(parser().kind_test, tokens(src), Cow::Owned(namespaces))?;
     Ok(parsed)
 }
 
@@ -140,20 +124,12 @@ pub fn parse_item_type<'a>(
     input: &'a str,
     namespaces: &'a Namespaces,
 ) -> Result<ast::ItemType, ParserError> {
-    let parsed = parse(
-        parser().item_type,
-        tokens(input),
-        Cow::Borrowed(namespaces),
-    )?;
+    let parsed = parse(parser().item_type, tokens(input), Cow::Borrowed(namespaces))?;
     Ok(parsed)
 }
 
 pub fn parse_name<'a>(src: &'a str, namespaces: &'a Namespaces) -> Result<ast::NameS, ParserError> {
-    let parsed = parse(
-        parser().name,
-        tokens(src),
-        Cow::Borrowed(namespaces),
-    )?;
+    let parsed = parse(parser().name, tokens(src), Cow::Borrowed(namespaces))?;
     Ok(parsed)
 }
 
@@ -166,11 +142,7 @@ mod tests {
 
     fn parse_xpath_simple(src: &str) -> Result<ast::XPath, ParserError> {
         let namespaces = Namespaces::default();
-        let parsed = parse(
-            parser().xpath,
-            tokens(src),
-            Cow::Owned(namespaces),
-        )?;
+        let parsed = parse(parser().xpath, tokens(src), Cow::Owned(namespaces))?;
         Ok(parsed)
     }
 
@@ -180,11 +152,7 @@ mod tests {
             "http://example.com".to_string(),
             "".to_string(),
         );
-        let parsed = parse(
-            parser().xpath,
-            tokens(src),
-            Cow::Owned(namespaces),
-        )?;
+        let parsed = parse(parser().xpath, tokens(src), Cow::Owned(namespaces))?;
         Ok(parsed)
     }
 
@@ -760,13 +728,13 @@ mod tests {
     #[test]
     fn test_leading_lone_slash_can_form_a_path_expression_error() {
         // See Constraint: leading-lone-slash
-        assert_ron_snapshot!(parse_xpath_simple("/ * 5"))
+        assert_ron_snapshot!(parse_xpath_simple("/ * 5"));
     }
 
     #[test]
     fn test_leading_lone_slash_disambiguate() {
         // See Constraint: leading-lone-slash
-        assert_ron_snapshot!(parse_xpath_simple("(/) * 5"))
+        assert_ron_snapshot!(parse_xpath_simple("(/) * 5"));
     }
 
     #[test]
@@ -778,22 +746,22 @@ mod tests {
 
     #[test]
     fn test_symbol_as_name_test() {
-        assert_ron_snapshot!(parse_xpath_simple("/if"))
+        assert_ron_snapshot!(parse_xpath_simple("/if"));
     }
 
     #[test]
     fn test_another_symbol_as_name_test() {
-        assert_ron_snapshot!(parse_xpath_simple("/else"))
+        assert_ron_snapshot!(parse_xpath_simple("/else"));
     }
 
     #[test]
     fn test_symbol_as_name_test_with_prefix() {
-        assert_ron_snapshot!(parse_xpath_simple("fn:if"))
+        assert_ron_snapshot!(parse_xpath_simple("fn:if"));
     }
 
     #[test]
     fn test_symbol_as_name_test_with_prefix_wildcard() {
-        assert_ron_snapshot!(parse_xpath_simple("*:if"))
+        assert_ron_snapshot!(parse_xpath_simple("*:if"));
     }
 
     #[test]
@@ -813,100 +781,96 @@ mod tests {
 
     #[test]
     fn test_map_constructor() {
-        assert_ron_snapshot!(parse_xpath_simple("map { 1: 2 }"))
+        assert_ron_snapshot!(parse_xpath_simple("map { 1: 2 }"));
     }
 
     #[test]
     fn test_curly_array_constructor() {
-        assert_ron_snapshot!(parse_xpath_simple("array { 1, 2}"))
+        assert_ron_snapshot!(parse_xpath_simple("array { 1, 2}"));
     }
 
     #[test]
     fn test_square_array_constructor() {
-        assert_ron_snapshot!(parse_xpath_simple("[1, 2]"))
+        assert_ron_snapshot!(parse_xpath_simple("[1, 2]"));
     }
 
     #[test]
     fn test_unary_lookup_name() {
-        assert_ron_snapshot!(parse_xpath_simple("?name"))
+        assert_ron_snapshot!(parse_xpath_simple("?name"));
     }
 
     #[test]
     fn test_unary_lookup_integer() {
-        assert_ron_snapshot!(parse_xpath_simple("?1"))
+        assert_ron_snapshot!(parse_xpath_simple("?1"));
     }
 
     #[test]
     fn test_unary_lookup_star() {
-        assert_ron_snapshot!(parse_xpath_simple("?*"))
+        assert_ron_snapshot!(parse_xpath_simple("?*"));
     }
 
     #[test]
     fn test_unary_lookup_expr() {
-        assert_ron_snapshot!(parse_xpath_simple("?(1 + 1)"))
+        assert_ron_snapshot!(parse_xpath_simple("?(1 + 1)"));
     }
 
     #[test]
     fn test_lookup_name() {
-        assert_ron_snapshot!(parse_xpath_simple("1?name"))
+        assert_ron_snapshot!(parse_xpath_simple("1?name"));
     }
 
     #[test]
     fn test_any_array() {
-        assert_ron_snapshot!(parse_xpath_simple("'foo' instance of array(*)"))
+        assert_ron_snapshot!(parse_xpath_simple("'foo' instance of array(*)"));
     }
 
     #[test]
     fn test_typed_array() {
-        assert_ron_snapshot!(parse_xpath_simple("'foo' instance of array(xs:integer)"))
+        assert_ron_snapshot!(parse_xpath_simple("'foo' instance of array(xs:integer)"));
     }
 
     #[test]
     fn test_any_map() {
-        assert_ron_snapshot!(parse_xpath_simple("'foo' instance of map(*)"))
+        assert_ron_snapshot!(parse_xpath_simple("'foo' instance of map(*)"));
     }
 
     #[test]
     fn test_parse_empty_array() {
-        assert_ron_snapshot!(parse_xpath_simple("[]"))
+        assert_ron_snapshot!(parse_xpath_simple("[]"));
     }
 
     #[test]
     fn test_arrow_function_static() {
-        assert_ron_snapshot!(parse_xpath_simple("'foo' => fn:concat('bar')"))
+        assert_ron_snapshot!(parse_xpath_simple("'foo' => fn:concat('bar')"));
     }
 
     #[test]
     fn test_arrow_function_static_with_placeholder() {
-        assert_ron_snapshot!(parse_xpath_simple("'$' => fn:concat(?)"))
+        assert_ron_snapshot!(parse_xpath_simple("'$' => fn:concat(?)"));
     }
 
     #[test]
     fn test_inline_function_with_empty_body() {
         assert_ron_snapshot!(parse_xpath_simple(
             "let $f := function($x) { (: there's nothing here :)} return $f(2)"
-        ))
+        ));
     }
 
     #[test]
     fn test_comment_before_expression() {
-        assert_ron_snapshot!(parse_xpath_simple("(: comment :)/foo"))
+        assert_ron_snapshot!(parse_xpath_simple("(: comment :)/foo"));
     }
 
     #[test]
     fn test_multiple_comments_before_expression() {
-        assert_ron_snapshot!(parse_xpath_simple(r#"(: a :)(: b :)foo"#))
+        assert_ron_snapshot!(parse_xpath_simple(r#"(: a :)(: b :)foo"#));
     }
     #[test]
     fn test_xpath_parse_value_template() {
         let namespaces = Namespaces::default();
         let xpath =
-            ast::XPath::parse_value_template(
-                "1 + 2}",
-                &namespaces,
-                &VariableNames::default(),
-            )
-            .unwrap();
+            ast::XPath::parse_value_template("1 + 2}", &namespaces, &VariableNames::default())
+                .unwrap();
         assert_eq!(xpath.0.span, Span::new(0, 5));
         assert_ron_snapshot!(xpath);
     }
@@ -915,11 +879,7 @@ mod tests {
     fn test_xpath_parse_value_template_with_leftover() {
         let namespaces = Namespaces::default();
         let xpath =
-            ast::XPath::parse_value_template(
-                "1 + 2}foo",
-                &namespaces,
-                &VariableNames::default(),
-            )
+            ast::XPath::parse_value_template("1 + 2}foo", &namespaces, &VariableNames::default())
                 .unwrap();
         assert_eq!(xpath.0.span, Span::new(0, 5));
         assert_ron_snapshot!(xpath);
@@ -929,12 +889,8 @@ mod tests {
     fn test_xpath_parse_value_template_a_with_leftover() {
         let namespaces = Namespaces::default();
         let xpath =
-            ast::XPath::parse_value_template(
-                "a}foo",
-                &namespaces,
-                &VariableNames::default(),
-            )
-            .unwrap();
+            ast::XPath::parse_value_template("a}foo", &namespaces, &VariableNames::default())
+                .unwrap();
         assert_eq!(xpath.0.span, Span::new(0, 1));
         assert_ron_snapshot!(xpath);
     }
@@ -943,11 +899,7 @@ mod tests {
     fn test_xpath_parse_value_template_with_second_value_following() {
         let namespaces = Namespaces::default();
         let xpath =
-            ast::XPath::parse_value_template(
-                "a}foo{b}!",
-                &namespaces,
-                &VariableNames::default(),
-            )
+            ast::XPath::parse_value_template("a}foo{b}!", &namespaces, &VariableNames::default())
                 .unwrap();
         assert_eq!(xpath.0.span, Span::new(0, 1));
         assert_ron_snapshot!(xpath);

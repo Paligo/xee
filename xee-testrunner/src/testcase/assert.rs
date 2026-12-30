@@ -636,9 +636,13 @@ pub struct AssertError(String);
 impl AssertError {
     pub(crate) fn new(code: String) -> Self {
         let local = if let Some(rest) = code.strip_prefix("Q{") {
-            rest.split_once('}').map(|(_, local)| local).unwrap_or(&code)
+            rest.split_once('}')
+                .map(|(_, local)| local)
+                .unwrap_or(&code)
         } else {
-            code.rsplit_once(':').map(|(_, local)| local).unwrap_or(&code)
+            code.rsplit_once(':')
+                .map(|(_, local)| local)
+                .unwrap_or(&code)
         };
         Self(local.to_string())
     }

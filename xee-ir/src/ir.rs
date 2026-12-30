@@ -7,9 +7,9 @@ use ibig::IBig;
 use ordered_float::OrderedFloat;
 use rust_decimal::Decimal;
 
+use xee_interpreter::declaration::CatchError;
 pub use xee_interpreter::function::Name;
 use xee_interpreter::function::{CastType, Signature, StaticFunctionId};
-use xee_interpreter::declaration::CatchError;
 use xee_interpreter::sequence::SerializationParameters;
 use xee_interpreter::xml;
 use xee_schema_type::Xs;

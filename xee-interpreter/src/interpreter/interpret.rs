@@ -50,7 +50,11 @@ impl From<sequence::Item> for ContextInfo {
 }
 
 impl<'a> Interpreter<'a> {
-    pub fn new(runnable: &'a Runnable<'a>, xot: &'a mut Xot, type_table: crate::context::TypeTableRef) -> Self {
+    pub fn new(
+        runnable: &'a Runnable<'a>,
+        xot: &'a mut Xot,
+        type_table: crate::context::TypeTableRef,
+    ) -> Self {
         Interpreter {
             runnable,
             state: State::new_with_type_table(xot, type_table),
@@ -675,15 +679,11 @@ impl<'a> Interpreter<'a> {
                 }
                 EncodedInstruction::ApplyTemplatesCurrent => {
                     let value = self.state.pop()?;
-                    let mode = self
-                        .state
-                        .frame()
-                        .mode
-                        .ok_or_else(|| {
-                            error::Error::Unsupported(
-                                "xsl:apply-templates has no current mode".to_string(),
-                            )
-                        })?;
+                    let mode = self.state.frame().mode.ok_or_else(|| {
+                        error::Error::Unsupported(
+                            "xsl:apply-templates has no current mode".to_string(),
+                        )
+                    })?;
                     let value = self.apply_templates_sequence(mode, value, None)?;
                     self.state.push(value);
                 }
@@ -691,15 +691,11 @@ impl<'a> Interpreter<'a> {
                     let value = self.state.pop()?;
                     let param_count = self.read_u16();
                     let params = self.pop_with_param_map(param_count)?;
-                    let mode = self
-                        .state
-                        .frame()
-                        .mode
-                        .ok_or_else(|| {
-                            error::Error::Unsupported(
-                                "xsl:apply-templates has no current mode".to_string(),
-                            )
-                        })?;
+                    let mode = self.state.frame().mode.ok_or_else(|| {
+                        error::Error::Unsupported(
+                            "xsl:apply-templates has no current mode".to_string(),
+                        )
+                    })?;
                     let value = self.apply_templates_sequence(mode, value, Some(&params))?;
                     self.state.push(value);
                 }
@@ -1114,13 +1110,15 @@ impl<'a> Interpreter<'a> {
                     }
                     stack::Value::Sequence(sequence) => {
                         let sequence = if let Some(type_) = parameter_type {
-                            sequence.clone().sequence_type_matching_function_conversion(
-                                type_,
-                                static_context,
-                                xot,
-                                &type_table,
-                                &|function| self.runnable.function_info(function).signature(),
-                            )?
+                            sequence
+                                .clone()
+                                .sequence_type_matching_function_conversion(
+                                    type_,
+                                    static_context,
+                                    xot,
+                                    &type_table,
+                                    &|function| self.runnable.function_info(function).signature(),
+                                )?
                         } else {
                             sequence.clone()
                         };
@@ -1449,13 +1447,11 @@ impl<'a> Interpreter<'a> {
                                 "Appending a whole document is not supported yet",
                             )));
                         }
-                        xot::Value::Text(text) => {
+                        xot::Value::Text(text) if text.get().is_empty() => {
                             // zero length text nodes are skipped
                             // Can this even exist, or does Xot not have
                             // them anyway?
-                            if text.get().is_empty() {
-                                continue;
-                            }
+                            continue;
                         }
                         _ => {}
                     }
@@ -1535,12 +1531,12 @@ impl<'a> Interpreter<'a> {
         params: Option<&AHashMap<xot::xmlname::OwnedName, sequence::Sequence>>,
     ) -> error::Result<sequence::Sequence> {
         let frame = self.state.frame();
-        let mode = frame
-            .mode
-            .ok_or_else(|| error::Error::Unsupported("xsl:apply-imports has no current mode".to_string()))?;
-        let rule = frame
-            .rule
-            .ok_or_else(|| error::Error::Unsupported("xsl:apply-imports has no current rule".to_string()))?;
+        let mode = frame.mode.ok_or_else(|| {
+            error::Error::Unsupported("xsl:apply-imports has no current mode".to_string())
+        })?;
+        let rule = frame.rule.ok_or_else(|| {
+            error::Error::Unsupported("xsl:apply-imports has no current rule".to_string())
+        })?;
         let (item, position, size) = self.current_context_values();
         let sequence: sequence::Sequence = item.clone().try_into()?;
         let item = match sequence {
@@ -1556,29 +1552,32 @@ impl<'a> Interpreter<'a> {
         params: Option<&AHashMap<xot::xmlname::OwnedName, sequence::Sequence>>,
     ) -> error::Result<sequence::Sequence> {
         let frame = self.state.frame();
-        let mode = frame
-            .mode
-            .ok_or_else(|| error::Error::Unsupported("xsl:next-match has no current mode".to_string()))?;
-        let current_rule_index = frame
-            .rule_index
-            .ok_or_else(|| error::Error::Unsupported("xsl:next-match has no current rule".to_string()))?;
+        let mode = frame.mode.ok_or_else(|| {
+            error::Error::Unsupported("xsl:next-match has no current mode".to_string())
+        })?;
+        let current_rule_index = frame.rule_index.ok_or_else(|| {
+            error::Error::Unsupported("xsl:next-match has no current rule".to_string())
+        })?;
         let (item, position, size) = self.current_context_values();
         let sequence: sequence::Sequence = item.clone().try_into()?;
         let item = match sequence {
             sequence::Sequence::One(one) => one.item().clone(),
             _ => return Ok(sequence::Sequence::default()),
         };
-        let current_rule = frame
-            .rule
-            .ok_or_else(|| error::Error::Unsupported("xsl:next-match has no current rule".to_string()))?;
+        let current_rule = frame.rule.ok_or_else(|| {
+            error::Error::Unsupported("xsl:next-match has no current rule".to_string())
+        })?;
         let rule_entry = self.select_next_rule(mode, &item, current_rule_index, current_rule);
 
         if let Some((rule_index, rule_entry)) = rule_entry {
             if rule_entry.is_builtin {
                 return self.apply_builtin_template(mode, item, params);
             }
-            let mut base_args: Vec<stack::Value> =
-                vec![stack::Value::from(item.clone()), position.clone(), size.clone()];
+            let mut base_args: Vec<stack::Value> = vec![
+                stack::Value::from(item.clone()),
+                position.clone(),
+                size.clone(),
+            ];
             base_args.extend(
                 self.state
                     .global_params()
@@ -1612,8 +1611,14 @@ impl<'a> Interpreter<'a> {
             let position: IBig = (i + 1).into();
             let position_value = stack::Value::from(atomic::Atomic::from(position));
             let size_value = stack::Value::from(atomic::Atomic::from(size.clone()));
-            let sequence =
-                self.apply_imports_item(mode, item, position_value, size_value, params, current_rule)?;
+            let sequence = self.apply_imports_item(
+                mode,
+                item,
+                position_value,
+                size_value,
+                params,
+                current_rule,
+            )?;
             if let Some(sequence) = sequence {
                 for item in sequence.iter() {
                     r.push(item.clone());
@@ -1632,18 +1637,13 @@ impl<'a> Interpreter<'a> {
         params: Option<&AHashMap<xot::xmlname::OwnedName, sequence::Sequence>>,
         current_rule: pattern::RuleEntry,
     ) -> error::Result<Option<sequence::Sequence>> {
-        let rule_entry =
-            self.select_apply_imports_rule(mode, &item, current_rule);
+        let rule_entry = self.select_apply_imports_rule(mode, &item, current_rule);
 
         if let Some((rule_index, rule_entry)) = rule_entry {
             if rule_entry.is_builtin {
                 return self.apply_builtin_template(mode, item, params).map(Some);
             }
-            let mut base_args: Vec<stack::Value> = vec![
-                stack::Value::from(item),
-                position,
-                size,
-            ];
+            let mut base_args: Vec<stack::Value> = vec![stack::Value::from(item), position, size];
             base_args.extend(
                 self.state
                     .global_params()
@@ -1812,7 +1812,6 @@ impl<'a> Interpreter<'a> {
                 ));
             }
         }
-
     }
 
     pub(crate) fn call_named_template(
@@ -1899,9 +1898,13 @@ impl<'a> Interpreter<'a> {
         item: &sequence::Item,
         current_rule: pattern::RuleEntry,
     ) -> Option<pattern::RuleEntry> {
-        let (current_index, _) = self
-            .select_first_rule(mode, item)
-            .and_then(|(idx, rule)| if rule == current_rule { Some((idx, rule)) } else { None })?;
+        let (current_index, _) = self.select_first_rule(mode, item).and_then(|(idx, rule)| {
+            if rule == current_rule {
+                Some((idx, rule))
+            } else {
+                None
+            }
+        })?;
         self.select_next_rule(mode, item, current_index, current_rule)
             .map(|(_, rule)| rule)
     }
@@ -1911,12 +1914,7 @@ impl<'a> Interpreter<'a> {
         mode: pattern::ModeId,
         item: &sequence::Item,
     ) -> Option<(usize, pattern::RuleEntry)> {
-        let rules = self
-            .runnable
-            .program()
-            .declarations
-            .mode_rules
-            .get(&mode)?;
+        let rules = self.runnable.program().declarations.mode_rules.get(&mode)?;
         for (idx, (pattern, rule)) in rules.iter().enumerate() {
             if rule.is_builtin {
                 continue;
@@ -1943,12 +1941,7 @@ impl<'a> Interpreter<'a> {
         current_index: usize,
         current_rule: pattern::RuleEntry,
     ) -> Option<(usize, pattern::RuleEntry)> {
-        let rules = self
-            .runnable
-            .program()
-            .declarations
-            .mode_rules
-            .get(&mode)?;
+        let rules = self.runnable.program().declarations.mode_rules.get(&mode)?;
         if !current_rule.is_builtin {
             for (idx, (pattern, rule)) in rules.iter().enumerate().skip(current_index + 1) {
                 if rule.is_builtin {
@@ -1992,12 +1985,7 @@ impl<'a> Interpreter<'a> {
         item: &sequence::Item,
         current_rule: pattern::RuleEntry,
     ) -> Option<(usize, pattern::RuleEntry)> {
-        let rules = self
-            .runnable
-            .program()
-            .declarations
-            .mode_rules
-            .get(&mode)?;
+        let rules = self.runnable.program().declarations.mode_rules.get(&mode)?;
         for (idx, (pattern, rule)) in rules.iter().enumerate() {
             if rule.is_builtin {
                 continue;

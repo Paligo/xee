@@ -1,11 +1,11 @@
 use xee_xpath_ast::Pattern;
 use xot::Xot;
 
+use crate::context::TypeTableRef;
 use crate::function;
 use crate::interpreter::Interpreter;
 use crate::pattern::pattern_core::PredicateMatcher;
 use crate::sequence::Item;
-use crate::context::TypeTableRef;
 
 #[derive(Debug, Default)]
 pub struct PatternLookup<V: Clone> {
@@ -117,5 +117,4 @@ impl<V: Clone> PatternLookup<V> {
             .find(|(pattern, value)| accept(value) && matches(pattern))
             .map(|(_, value)| value)
     }
-
 }

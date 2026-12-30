@@ -48,7 +48,9 @@ fn element_test(
     type_table: &TypeTable,
     node: xot::Node,
 ) -> bool {
-    element_or_attribute_test(test, xot, type_table, node, |node, xot| xot.is_element(node))
+    element_or_attribute_test(test, xot, type_table, node, |node, xot| {
+        xot.is_element(node)
+    })
 }
 
 fn attribute_test(
@@ -57,13 +59,9 @@ fn attribute_test(
     type_table: &TypeTable,
     node: xot::Node,
 ) -> bool {
-    element_or_attribute_test(
-        test,
-        xot,
-        type_table,
-        node,
-        |node, xot| xot.is_attribute_node(node),
-    )
+    element_or_attribute_test(test, xot, type_table, node, |node, xot| {
+        xot.is_attribute_node(node)
+    })
 }
 
 fn document_test(

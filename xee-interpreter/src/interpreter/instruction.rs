@@ -318,15 +318,15 @@ pub(crate) fn decode_instruction(bytes: &[u8]) -> (Instruction, usize) {
         EncodedInstruction::ApplyTemplatesWithParams => {
             let mode_id = u16::from_le_bytes([bytes[1], bytes[2]]);
             let param_count = u16::from_le_bytes([bytes[3], bytes[4]]);
-            (Instruction::ApplyTemplatesWithParams(mode_id, param_count), 5)
+            (
+                Instruction::ApplyTemplatesWithParams(mode_id, param_count),
+                5,
+            )
         }
         EncodedInstruction::ApplyTemplatesCurrent => (Instruction::ApplyTemplatesCurrent, 1),
         EncodedInstruction::ApplyTemplatesCurrentWithParams => {
             let param_count = u16::from_le_bytes([bytes[1], bytes[2]]);
-            (
-                Instruction::ApplyTemplatesCurrentWithParams(param_count),
-                3,
-            )
+            (Instruction::ApplyTemplatesCurrentWithParams(param_count), 3)
         }
         EncodedInstruction::ApplyImports => (Instruction::ApplyImports, 1),
         EncodedInstruction::ApplyImportsWithParams => {
@@ -511,7 +511,11 @@ pub fn encode_instruction(instruction: Instruction, bytes: &mut Vec<u8>) {
             bytes.extend_from_slice(&mode_id.to_le_bytes());
         }
         Instruction::ApplyTemplatesWithParams(mode_id, param_count) => {
-            bytes.push(EncodedInstruction::ApplyTemplatesWithParams.to_u8().unwrap());
+            bytes.push(
+                EncodedInstruction::ApplyTemplatesWithParams
+                    .to_u8()
+                    .unwrap(),
+            );
             bytes.extend_from_slice(&mode_id.to_le_bytes());
             bytes.extend_from_slice(&param_count.to_le_bytes());
         }
@@ -519,7 +523,11 @@ pub fn encode_instruction(instruction: Instruction, bytes: &mut Vec<u8>) {
             bytes.push(EncodedInstruction::ApplyTemplatesCurrent.to_u8().unwrap());
         }
         Instruction::ApplyTemplatesCurrentWithParams(param_count) => {
-            bytes.push(EncodedInstruction::ApplyTemplatesCurrentWithParams.to_u8().unwrap());
+            bytes.push(
+                EncodedInstruction::ApplyTemplatesCurrentWithParams
+                    .to_u8()
+                    .unwrap(),
+            );
             bytes.extend_from_slice(&param_count.to_le_bytes());
         }
         Instruction::ApplyImports => {
@@ -533,7 +541,11 @@ pub fn encode_instruction(instruction: Instruction, bytes: &mut Vec<u8>) {
             bytes.push(EncodedInstruction::ApplyNextMatch.to_u8().unwrap());
         }
         Instruction::ApplyNextMatchWithParams(param_count) => {
-            bytes.push(EncodedInstruction::ApplyNextMatchWithParams.to_u8().unwrap());
+            bytes.push(
+                EncodedInstruction::ApplyNextMatchWithParams
+                    .to_u8()
+                    .unwrap(),
+            );
             bytes.extend_from_slice(&param_count.to_le_bytes());
         }
         Instruction::CallTemplate(template_id) => {
@@ -644,7 +656,9 @@ pub fn instruction_size(instruction: &Instruction) -> usize {
         Instruction::ApplyImportsWithParams(_) => 3,
         Instruction::ApplyNextMatch => 1,
         Instruction::ApplyNextMatchWithParams(_) => 3,
-        Instruction::ApplyTemplatesWithParams(_, _) | Instruction::CallTemplateWithParams(_, _) => 5,
+        Instruction::ApplyTemplatesWithParams(_, _) | Instruction::CallTemplateWithParams(_, _) => {
+            5
+        }
         Instruction::ApplyTemplatesCurrent => 1,
         Instruction::ApplyTemplatesCurrentWithParams(_) => 3,
     }

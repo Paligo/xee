@@ -121,7 +121,7 @@ impl SequenceConstructorName {
 
             _ => Err(ElementError::Unsupported(format!(
                 "Unknown sequence constructor: {:?}",
-                &self
+                self
             ))),
         }
     }
@@ -151,7 +151,7 @@ impl DeclarationName {
             DeclarationName::Include => ast::Include::parse_declaration(attributes),
             _ => Err(ElementError::Unsupported(format!(
                 "Unsupported declaration: {:?}",
-                &self
+                self
             ))),
         }
     }

@@ -12,6 +12,7 @@ use xee_xpath_load::{convert_string, ContextLoadable};
 
 use crate::{
     catalog::{Catalog, LoadContext},
+    environment::xslt::Stylesheet,
     language::XsltLanguage,
     runcontext::RunContext,
     testset::TestSet,
@@ -40,11 +41,6 @@ pub(crate) struct XsltTest {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct Stylesheet {
-    pub(crate) path: Option<String>,
-}
-
-#[derive(Debug, Clone)]
 pub(crate) struct TestParam {
     pub(crate) name: Name,
     pub(crate) select: String,
@@ -61,32 +57,20 @@ impl Runnable<XsltLanguage> for XsltTestCase {
         catalog: &Catalog<XsltLanguage>,
         test_set: &TestSet<XsltLanguage>,
     ) -> TestOutcome {
-        let stylesheet = if self.test.stylesheets.is_empty() {
-            let environments = match self
-                .test_case
-                .environments(catalog, test_set)
-                .collect::<std::result::Result<Vec<_>, crate::error::Error>>()
-            {
-                Ok(environments) => environments,
-                Err(error) => {
-                    return TestOutcome::EnvironmentError(format!(
-                        "Error loading environments: {}",
-                        error
-                    ))
-                }
-            };
-            let environment_stylesheet = environments
-                .iter()
-                .find_map(|environment| environment.stylesheets.first())
-                .and_then(|stylesheet| stylesheet.path.clone());
-            match environment_stylesheet {
-                Some(path) => Stylesheet { path: Some(path) },
-                None => {
-                    return TestOutcome::EnvironmentError("No stylesheet found".to_string());
-                }
+        let mut stylesheets = self
+            .test_case
+            .environments(catalog, test_set)
+            .flatten()
+            .flat_map(|x| x.stylesheets.iter())
+            .chain(self.test.stylesheets.iter());
+
+        // TODO take the first stylesheet for now
+        let stylesheet = stylesheets.next();
+        let stylesheet = match stylesheet {
+            Some(stylesheet) => stylesheet,
+            None => {
+                return TestOutcome::EnvironmentError("No stylesheet found".to_string());
             }
-        } else {
-            self.test.stylesheets[0].clone()
         };
         // construct full path
         let path = self.test.base_dir.join(stylesheet.path.as_ref().unwrap());
@@ -214,11 +198,7 @@ impl Runnable<XsltLanguage> for XsltTestCase {
         let context = builder.build();
         let runnable = program.runnable(&context);
         let result = if let Some(initial_template) = &self.test.initial_template {
-            runnable.call_named_template(
-                run_context.documents.xot_mut(),
-                initial_template,
-                None,
-            )
+            runnable.call_named_template(run_context.documents.xot_mut(), initial_template, None)
         } else {
             runnable.many(run_context.documents.xot_mut())
         };

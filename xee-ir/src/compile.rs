@@ -1,9 +1,6 @@
 use ahash::{HashMap, HashMapExt};
 use xee_interpreter::{
-    context::StaticContext,
-    error::SpannedResult,
-    function,
-    interpreter::Program,
+    context::StaticContext, error::SpannedResult, function, interpreter::Program,
 };
 
 use crate::{

@@ -87,8 +87,7 @@ impl<'a> Runnable<'a> {
             return Ok(self.dynamic_context.arguments()?);
         }
         let globals = &self.program.declarations.global_params;
-        let mut explicit: AHashMap<xot::xmlname::OwnedName, sequence::Sequence> =
-            AHashMap::new();
+        let mut explicit: AHashMap<xot::xmlname::OwnedName, sequence::Sequence> = AHashMap::new();
         for (name, value) in self.dynamic_context.variables() {
             explicit.insert(name.clone(), value.clone());
         }
@@ -113,7 +112,8 @@ impl<'a> Runnable<'a> {
                             .map(|param| values.get(&param.name).cloned().unwrap_or_default())
                             .collect::<Vec<_>>();
                         let function = InlineFunctionData::new(default_fn, Vec::new()).into();
-                        let mut interpreter = Interpreter::new(self, xot, self.dynamic_context.type_table());
+                        let mut interpreter =
+                            Interpreter::new(self, xot, self.dynamic_context.type_table());
                         interpreter
                             .call_function_with_arguments(&function, &args)
                             .map_err(|error| error::SpannedError {
@@ -134,7 +134,8 @@ impl<'a> Runnable<'a> {
                         .map(|param| values.get(&param.name).cloned().unwrap_or_default())
                         .collect::<Vec<_>>();
                     let function = InlineFunctionData::new(default_fn, Vec::new()).into();
-                    let mut interpreter = Interpreter::new(self, xot, self.dynamic_context.type_table());
+                    let mut interpreter =
+                        Interpreter::new(self, xot, self.dynamic_context.type_table());
                     interpreter
                         .call_function_with_arguments(&function, &args)
                         .map_err(|error| error::SpannedError {

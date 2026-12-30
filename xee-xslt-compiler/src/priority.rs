@@ -31,9 +31,7 @@ pub(crate) fn default_priority<'a>(
     }
 }
 
-fn top_level_binary_expr(
-    pattern: &Pattern,
-) -> Option<&pattern::BinaryExpr<ast::ExprS>> {
+fn top_level_binary_expr(pattern: &Pattern) -> Option<&pattern::BinaryExpr<ast::ExprS>> {
     match pattern {
         pattern::Pattern::Expr(pattern::ExprPattern::BinaryExpr(binary_expr)) => Some(binary_expr),
         pattern::Pattern::Expr(pattern::ExprPattern::Path(path)) => {

@@ -88,32 +88,33 @@ impl Dependency {
                 })
                 .collect::<Vec<Dependency>>())
         })?;
-        let dependency_query_nested = queries.many("dependencies/dependency", move |session, item| {
-            let satisfied = satisfied_query_dep_nested.execute(session, item)?;
-            let satisfied = if let Some(satisfied) = satisfied {
-                if satisfied == "true" {
-                    true
-                } else if satisfied == "false" {
-                    false
+        let dependency_query_nested =
+            queries.many("dependencies/dependency", move |session, item| {
+                let satisfied = satisfied_query_dep_nested.execute(session, item)?;
+                let satisfied = if let Some(satisfied) = satisfied {
+                    if satisfied == "true" {
+                        true
+                    } else if satisfied == "false" {
+                        false
+                    } else {
+                        panic!("Unexpected satisfied value: {:?}", satisfied);
+                    }
                 } else {
-                    panic!("Unexpected satisfied value: {:?}", satisfied);
-                }
-            } else {
-                true
-            };
-            let value = value_query_nested.execute(session, item)?;
-            let values = value.split(' ');
-            let type_ = type_query_nested.execute(session, item)?;
-            Ok(values
-                .map(|value| Dependency {
-                    spec: DependencySpec {
-                        type_: type_.clone(),
-                        value: value.to_string(),
-                    },
-                    satisfied,
-                })
-                .collect::<Vec<Dependency>>())
-        })?;
+                    true
+                };
+                let value = value_query_nested.execute(session, item)?;
+                let values = value.split(' ');
+                let type_ = type_query_nested.execute(session, item)?;
+                Ok(values
+                    .map(|value| Dependency {
+                        spec: DependencySpec {
+                            type_: type_.clone(),
+                            value: value.to_string(),
+                        },
+                        satisfied,
+                    })
+                    .collect::<Vec<Dependency>>())
+            })?;
         let satisfied_query_enable_direct = satisfied_query_enable.clone();
         let satisfied_query_enable_nested = satisfied_query_enable.clone();
         let enable_assertions_query_direct =

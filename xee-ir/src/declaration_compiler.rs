@@ -170,10 +170,9 @@ impl<'a> DeclarationCompiler<'a> {
         for offset in 0..declarations.functions.len() {
             let index = start_index + offset;
             if index > u16::MAX as usize {
-                return Err(error::Error::Unsupported(
-                    "Too many user functions".to_string(),
-                )
-                .into());
+                return Err(
+                    error::Error::Unsupported("Too many user functions".to_string()).into(),
+                );
             }
             self.user_function_ids
                 .push(function::InlineFunctionId::new(index));
@@ -195,8 +194,11 @@ impl<'a> DeclarationCompiler<'a> {
         for (index, function_binding) in declarations.functions.iter().enumerate() {
             let expected_id = self.user_function_ids[index];
             let mut function_compiler = self.function_compiler();
-            function_compiler
-                .compile_function_id_at(&function_binding.main, expected_id, (0..0).into())?;
+            function_compiler.compile_function_id_at(
+                &function_binding.main,
+                expected_id,
+                (0..0).into(),
+            )?;
         }
         Ok(())
     }
@@ -216,10 +218,9 @@ impl<'a> DeclarationCompiler<'a> {
         for (offset, template) in declarations.named_templates.iter().enumerate() {
             let index = start_index + offset;
             if index > u16::MAX as usize {
-                return Err(error::Error::Unsupported(
-                    "Too many named templates".to_string(),
-                )
-                .into());
+                return Err(
+                    error::Error::Unsupported("Too many named templates".to_string()).into(),
+                );
             }
             let id = function::InlineFunctionId::new(index);
             if self
@@ -227,10 +228,9 @@ impl<'a> DeclarationCompiler<'a> {
                 .insert(template.name.clone(), id)
                 .is_some()
             {
-                return Err(error::Error::Unsupported(
-                    "Duplicate named template".to_string(),
-                )
-                .into());
+                return Err(
+                    error::Error::Unsupported("Duplicate named template".to_string()).into(),
+                );
             }
         }
         self.program
@@ -384,14 +384,14 @@ impl<'a> DeclarationCompiler<'a> {
                 .get(&apply_templates_mode_value)
                 .cloned()
                 .expect("Mode should have been registered");
-            self.program
-                .declarations
-                .mode_rules
-                .insert(mode_id, rules);
+            self.program.declarations.mode_rules.insert(mode_id, rules);
         }
     }
 
-    fn compile_global_params(&mut self, declarations: &ir::Declarations) -> error::SpannedResult<()> {
+    fn compile_global_params(
+        &mut self,
+        declarations: &ir::Declarations,
+    ) -> error::SpannedResult<()> {
         if declarations.global_params.is_empty() {
             return Ok(());
         }
@@ -414,7 +414,8 @@ impl<'a> DeclarationCompiler<'a> {
                         body: Box::new(default_expr.clone()),
                     };
                     Some(
-                        function_compiler.compile_function_id(&function_definition, (0..0).into())?,
+                        function_compiler
+                            .compile_function_id(&function_definition, (0..0).into())?,
                     )
                 } else {
                     None
@@ -428,10 +429,7 @@ impl<'a> DeclarationCompiler<'a> {
             }
             compiled
         };
-        self.program
-            .declarations
-            .global_params
-            .extend(compiled);
+        self.program.declarations.global_params.extend(compiled);
         Ok(())
     }
 
